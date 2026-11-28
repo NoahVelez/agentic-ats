@@ -284,8 +284,11 @@ def test_create_claude_client(monkeypatch):
     assert captured["api_key"] == "test-key"
 
 
-def test_create_llm_client_rejects_missing_api_key():
+def test_create_llm_client_rejects_missing_api_key(monkeypatch):
+    # Isolate from the developer's environment and local .env, which may hold a real key.
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
     settings = Settings(
+        _env_file=None,
         llm_provider="groq",
         llm_model="openai/gpt-oss-20b",
     )
@@ -414,6 +417,15 @@ def test_estimate_claude_cost_uses_long_prompt_rate_and_ignores_unknown_models()
     )
     assert estimate_claude_cost("claude-opus-5-5", 1_000, 1_000) == pytest.approx(0.024)
     assert estimate_claude_cost("unpriced-model", 1_000, 1_000) == 0.0
+
+
+def test_estimate_claude_cost_prices_sonnet_4_6():
+    from ats.llm import estimate_claude_cost
+
+    # Claude Sonnet 4.6: $3 in / $15 out per million tokens, no long-prompt surcharge.
+    assert estimate_claude_cost("claude-sonnet-4-6", 1_000_000, 0) == pytest.approx(3.00)
+    assert estimate_claude_cost("claude-sonnet-4-6", 0, 1_000_000) == pytest.approx(15.00)
+    assert estimate_claude_cost("claude-sonnet-4-6", 200_000, 10_000) == pytest.approx(0.75)
 
 
 async def test_claude_complete_rejects_truncated_response(monkeypatch):
@@ -580,3 +592,91 @@ async def test_invalid_clarification_questions_are_rejected(mcp_client, settings
                 llm_client=FakeLLMClient(json.dumps({"questions": questions})),
                 settings=settings,
             )
+
+
+class CountingLLM:
+    """Fake LLM client: every call uses 100 input + 20 output tokens and $0.01."""
+
+    def __init__(self):
+        self.calls = 0
+        self.tokens_in = 0
+        self.tokens_out = 0
+        self.cost_usd = 0.0
+
+    async def complete(self, system, user):
+        self.calls += 1
+        self.tokens_in += 100
+        self.tokens_out += 20
+        self.cost_usd += 0.01
+        return "{}"
+
+
+async def test_budgeted_client_stops_after_the_call_that_exceeds_the_token_budget():
+    from ats.llm import BudgetedLLMClient, BudgetExceededError
+
+    inner = CountingLLM()
+    client = BudgetedLLMClient(inner, token_budget=250, cost_budget_usd=1.0)
+
+    await client.complete("s", "u")  # 120 tokens
+    await client.complete("s", "u")  # 240 tokens
+
+    with pytest.raises(BudgetExceededError, match="token budget exceeded"):
+        await client.complete("s", "u")  # 360 > 250: stops after this call
+
+    # Once over budget, no further call reaches the model.
+    with pytest.raises(BudgetExceededError):
+        await client.complete("s", "u")
+
+    assert inner.calls == 3
+    # The wrapper reports the wrapped client's usage, so the run records it once.
+    assert (client.tokens_in, client.tokens_out) == (300, 60)
+    assert client.cost_usd == pytest.approx(0.03)
+
+
+async def test_budgeted_client_counts_usage_from_before_a_clarification_pause():
+    from ats.llm import BudgetedLLMClient, BudgetExceededError
+
+    inner = CountingLLM()
+    client = BudgetedLLMClient(inner, token_budget=1_000, cost_budget_usd=1.0, spent_tokens=1_001)
+
+    with pytest.raises(BudgetExceededError):
+        await client.complete("s", "u")
+
+    assert inner.calls == 0
+
+
+async def test_budgeted_client_enforces_the_cost_budget():
+    from ats.llm import BudgetedLLMClient, BudgetExceededError
+
+    inner = CountingLLM()
+    client = BudgetedLLMClient(
+        inner, token_budget=1_000_000, cost_budget_usd=0.05, spent_cost_usd=0.045
+    )
+
+    with pytest.raises(BudgetExceededError, match="cost budget exceeded"):
+        await client.complete("s", "u")  # $0.055 > $0.05
+
+    assert inner.calls == 1
+
+
+async def test_openai_compatible_client_tracks_tokens(monkeypatch):
+    response = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content="{}"))],
+        usage=SimpleNamespace(prompt_tokens=70, completion_tokens=30),
+    )
+
+    class FakeCompletions:
+        async def create(self, **kwargs):
+            return response
+
+    class FakeAsyncOpenAI:
+        def __init__(self, **kwargs):
+            self.chat = SimpleNamespace(completions=FakeCompletions())
+
+    monkeypatch.setattr("ats.llm.AsyncOpenAI", FakeAsyncOpenAI)
+
+    client = OpenAICompatibleClient(model="m", api_key="test-key")
+    await client.complete("s", "u")
+    await client.complete("s", "u")
+
+    assert (client.tokens_in, client.tokens_out, client.cost_usd) == (140, 60, 0.0)

@@ -12,14 +12,14 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
 from fastmcp import Client
 from pydantic import BaseModel
 
-from ats.llm import create_llm_client
+from ats.llm import BudgetedLLMClient, BudgetExceededError, create_llm_client
 from ats.models import (
     ClarificationRequest,
     JobDescription,
     JobSummary,
     RunState,
 )
-from ats.orchestrator import run_screening_pipeline
+from ats.orchestrator import RunTracer, run_screening_pipeline
 
 if TYPE_CHECKING:
     from ats.mcp_server import Runtime
@@ -125,6 +125,17 @@ def create_router(runtime: Runtime, server: Any) -> APIRouter:
         runtime.run_store.save(state)
 
         llm_client = None
+        tracer = RunTracer(runtime.settings.runs_dir, run_id)
+        tracer.event(
+            "requirements",
+            "run_started",
+            input_data={
+                "job_id": state.job_id,
+                "resumed": bool(state.recruiter_answers),
+                "spent_tokens": state.usage.tokens_in + state.usage.tokens_out,
+                "spent_cost_usd": state.usage.cost_usd,
+            },
+        )
 
         def advance_stage(stage: Literal["searching", "evaluating"]) -> None:
             state.status = stage
@@ -133,7 +144,15 @@ def create_router(runtime: Runtime, server: Any) -> APIRouter:
             runtime.run_store.save(state)
 
         try:
-            llm_client = create_llm_client(runtime.settings)
+            # The budget covers the whole run, including any usage from
+            # before a clarification pause.
+            llm_client = BudgetedLLMClient(
+                create_llm_client(runtime.settings),
+                token_budget=runtime.settings.run_token_budget,
+                cost_budget_usd=runtime.settings.run_cost_budget_usd,
+                spent_tokens=state.usage.tokens_in + state.usage.tokens_out,
+                spent_cost_usd=state.usage.cost_usd,
+            )
 
             async with Client(server) as mcp_client:
                 result = await run_screening_pipeline(
@@ -143,6 +162,7 @@ def create_router(runtime: Runtime, server: Any) -> APIRouter:
                     llm_client=llm_client,
                     settings=runtime.settings,
                     on_stage=advance_stage,
+                    tracer=tracer,
                 )
 
             state.updated_at = datetime.now(UTC)
@@ -160,15 +180,49 @@ def create_router(runtime: Runtime, server: Any) -> APIRouter:
                 state.shortlist = shortlist
                 state.pending_questions = []
 
-        except Exception:
-            logging.exception("Screening run %s failed", run_id)
+        except BudgetExceededError as exc:
+            logging.warning("Screening run %s stopped: %s", run_id, exc)
+            failed_stage = state.stage
             state.status = "failed"
             state.stage = "failed"
-            state.error = "Screening run failed. Check the application logs."
+            state.error = str(exc)
             state.updated_at = datetime.now(UTC)
+            tracer.event(
+                failed_stage,
+                "budget_exceeded",
+                output_data={"reason": "budget_exceeded", "message": str(exc)},
+            )
+
+        except Exception as exc:
+            logging.exception("Screening run %s failed", run_id)
+            failed_stage = state.stage
+            state.status = "failed"
+            state.stage = "failed"
+            # Stage and exception type only: messages can contain provider details.
+            state.error = (
+                f"Screening run failed during {failed_stage} ({type(exc).__name__}). "
+                "Check the application logs."
+            )
+            state.updated_at = datetime.now(UTC)
+            # Only the exception type: messages can contain provider details.
+            tracer.event(
+                failed_stage,
+                "run_failed",
+                output_data={"error_type": type(exc).__name__},
+            )
 
         _record_usage(state, llm_client)
         runtime.run_store.save(state)
+        tracer.event(
+            state.stage,
+            "run_finished",
+            output_data={
+                "status": state.status,
+                "run_tokens_in": state.usage.tokens_in,
+                "run_tokens_out": state.usage.tokens_out,
+                "run_cost_usd": state.usage.cost_usd,
+            },
+        )
 
     # --------------------------------------------------
     # CREATE SCREENING RUN

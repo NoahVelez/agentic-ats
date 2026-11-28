@@ -233,3 +233,35 @@ async def test_search_accepts_fastmcp_dataclass_results(requirements, settings):
     pool = await run_search_agent(requirements, DataclassMCPClient(), settings=settings)
 
     assert pool.candidate_ids == ["C001", "C002"]
+
+
+# --- INC-002: the trace says why search stopped -----------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_search_trace_reports_round_cap_when_pool_never_good_enough(requirements, settings):
+    """Only 2 strong candidates ever: the agent broadens until the cap and must say so."""
+    rounds = []
+
+    await run_search_agent(requirements, FakeMCPClient(), trace=rounds.append, settings=settings)
+
+    assert [r["round"] for r in rounds] == [1, 2, 3]
+    assert [r["decision"] for r in rounds] == ["broaden", "broaden", "round_cap"]
+    assert all(r["strong_candidates"] == 2 for r in rounds)
+    assert rounds[0]["queries"] == ["SQL Python"]
+
+
+@pytest.mark.asyncio
+async def test_search_trace_reports_enough_strong_candidates(requirements, settings):
+    class ManyStrongHits(FakeMCPClient):
+        async def call_tool(self, tool_name, arguments):
+            result = await super().call_tool(tool_name, arguments)
+            if tool_name == "get_pool_stats":
+                result.data["candidates_with_strong_hit"] = 15
+            return result
+
+    rounds = []
+
+    await run_search_agent(requirements, ManyStrongHits(), trace=rounds.append, settings=settings)
+
+    assert [r["decision"] for r in rounds] == ["enough_strong_candidates"]

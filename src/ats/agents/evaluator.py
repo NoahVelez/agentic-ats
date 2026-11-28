@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -52,6 +53,69 @@ def parse_model_response(response: str) -> dict[str, Any]:
         raise ValueError("Evaluator response must be a JSON object.")
 
     return parsed
+
+
+# One retry for an invalid response from the model, per candidate. A second
+# invalid response fails the run, so a broken prompt cannot loop.
+MAX_EVALUATOR_ATTEMPTS = 2
+
+
+def _fill_omitted_evidence_fields(parsed: dict[str, Any]) -> None:
+    """Treat an omitted ``quote`` or ``chunk_id`` key as null.
+
+    Claude sometimes leaves these keys out of a claim instead of writing
+    ``null``. ``Claim`` requires both keys to be present, so one such claim
+    used to fail the whole run. This adds no evidence: a met or partial claim
+    without a quote and chunk_id is still rejected by ``_validate_evaluation``.
+    """
+    claims = parsed.get("claims")
+
+    if not isinstance(claims, list):
+        return
+
+    for claim in claims:
+        if isinstance(claim, dict):
+            claim.setdefault("quote", None)
+            claim.setdefault("chunk_id", None)
+
+
+def _validate_evaluation(
+    response: str,
+    requirements: RequirementSet,
+    candidate_id: str,
+) -> CandidateEvaluation:
+    """Parse and check one Evaluator response. Raises ValueError if it is invalid."""
+    parsed = parse_model_response(response)
+
+    if parsed.get("candidate_id") != candidate_id:
+        raise ValueError("Evaluator returned a different candidate_id.")
+
+    _fill_omitted_evidence_fields(parsed)
+
+    try:
+        evaluation = CandidateEvaluation.model_validate(parsed)
+    except ValidationError as exc:
+        raise ValueError(f"Invalid Evaluator output: {exc}") from exc
+
+    # Every requirement must have exactly one claim.
+    expected_ids = {requirement.id for requirement in requirements.requirements}
+
+    actual_ids = [claim.requirement_id for claim in evaluation.claims]
+
+    if set(actual_ids) != expected_ids or len(actual_ids) != len(expected_ids):
+        raise ValueError("Evaluator must return exactly one claim for every requirement.")
+
+    # Evidence is mandatory for met and partial verdicts.
+    for claim in evaluation.claims:
+        if claim.verdict in ("met", "partial"):
+            if not claim.quote or not claim.chunk_id:
+                raise ValueError(f"Claim {claim.requirement_id} needs a quote and chunk_id.")
+
+        if claim.verdict == "missing":
+            if claim.quote is not None or claim.chunk_id is not None:
+                raise ValueError(f"Missing claim {claim.requirement_id} must not contain evidence.")
+
+    return evaluation
 
 
 def _extract_result(tool_result: Any) -> Any:
@@ -207,37 +271,35 @@ async def run_evaluator_agent(
         chunks,
     )
 
-    response = await llm_client.complete(
-        system_prompt,
-        user_prompt,
-    )
+    # Only an invalid response is retried. Truncation, refusals, budget stops
+    # and MCP errors are raised from complete() or earlier and are not retried.
+    last_error: ValueError | None = None
 
-    parsed = parse_model_response(response)
+    for attempt in range(1, MAX_EVALUATOR_ATTEMPTS + 1):
+        prompt = user_prompt
 
-    if parsed.get("candidate_id") != candidate_id:
-        raise ValueError("Evaluator returned a different candidate_id.")
+        if last_error is not None:
+            prompt += (
+                "\n\nYour previous response was rejected: "
+                f"{last_error}\n"
+                "Return the complete JSON object again, with every field for every claim."
+            )
 
-    try:
-        evaluation = CandidateEvaluation.model_validate(parsed)
-    except ValidationError as exc:
-        raise ValueError(f"Invalid Evaluator output: {exc}") from exc
+        response = await llm_client.complete(system_prompt, prompt)
 
-    # Every requirement must have exactly one claim.
-    expected_ids = {requirement.id for requirement in requirements.requirements}
+        try:
+            return _validate_evaluation(response, requirements, candidate_id)
+        except ValueError as exc:
+            last_error = exc
+            logging.warning(
+                "Evaluator response for %s was invalid (attempt %d of %d): %s",
+                candidate_id,
+                attempt,
+                MAX_EVALUATOR_ATTEMPTS,
+                str(exc).splitlines()[0],
+            )
 
-    actual_ids = [claim.requirement_id for claim in evaluation.claims]
-
-    if set(actual_ids) != expected_ids or len(actual_ids) != len(expected_ids):
-        raise ValueError("Evaluator must return exactly one claim for every requirement.")
-
-    # Evidence is mandatory for met and partial verdicts.
-    for claim in evaluation.claims:
-        if claim.verdict in ("met", "partial"):
-            if not claim.quote or not claim.chunk_id:
-                raise ValueError(f"Claim {claim.requirement_id} needs a quote and chunk_id.")
-
-        if claim.verdict == "missing":
-            if claim.quote is not None or claim.chunk_id is not None:
-                raise ValueError(f"Missing claim {claim.requirement_id} must not contain evidence.")
-
-    return evaluation
+    raise ValueError(
+        f"Evaluator output for {candidate_id} was invalid after "
+        f"{MAX_EVALUATOR_ATTEMPTS} attempts: {last_error}"
+    ) from last_error

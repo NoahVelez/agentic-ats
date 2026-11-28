@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from fastmcp import Client
@@ -100,14 +101,20 @@ async def run_search_agent(
     requirements: RequirementSet,
     mcp_client: Client,
     llm: Any = None,
-    trace: Any = None,
+    trace: Callable[[dict[str, Any]], None] | None = None,
     *,
     settings: Settings | None = None,
 ) -> CandidatePool:
-    """Run adaptive resume search through the MCP tools."""
+    """Run adaptive resume search through the MCP tools.
+
+    ``trace``, when given, is called once per round with what the round found
+    and what the agent decided: ``broaden``, ``narrow``, or a stop reason
+    (``enough_strong_candidates`` or ``round_cap``). Without it, a pool that
+    only exists because the loop cap was reached looks like a good one.
+    """
 
     # Search uses MCP retrieval and does not require an LLM.
-    del llm, trace
+    del llm
 
     settings = settings or get_settings()
 
@@ -177,6 +184,25 @@ async def run_search_agent(
             strong_candidate_count,
             max_candidates=settings.max_pool_size,
         )
+
+        if strategy == "stop":
+            decision = "enough_strong_candidates"
+        elif round_number == settings.max_search_rounds:
+            decision = "round_cap"
+        else:
+            decision = strategy
+
+        if trace is not None:
+            trace(
+                {
+                    "round": round_number,
+                    "queries": current_queries[:MAX_SEARCH_QUERIES],
+                    "candidates_this_round": len(round_candidate_ids),
+                    "pool_size": len(candidate_ids),
+                    "strong_candidates": strong_candidate_count,
+                    "decision": decision,
+                }
+            )
 
         if strategy == "stop":
             break

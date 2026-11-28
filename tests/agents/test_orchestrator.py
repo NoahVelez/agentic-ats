@@ -281,3 +281,50 @@ async def test_clarification_pause_does_not_report_later_stages(monkeypatch):
     assert result is clarification
     assert stages == []
     mock_search.assert_not_awaited()
+
+
+# --- INC-003: a failed evaluation must not leave the others running ---------------------------
+
+
+@pytest.mark.asyncio
+async def test_failed_evaluation_cancels_the_other_evaluations(monkeypatch):
+    import asyncio
+
+    from ats.config import Settings
+    from ats.models import CandidatePool
+    from ats.orchestrator import evaluate_candidates
+
+    started, cancelled = [], []
+
+    async def fake_evaluator(requirements, candidate_id, mcp_client, **kwargs):
+        started.append(candidate_id)
+        if candidate_id == "bad":
+            await asyncio.sleep(0.01)
+            raise ValueError("Evaluator output was invalid after 2 attempts")
+        try:
+            await asyncio.sleep(30)  # would hold an LLM call or an MCP session
+        except asyncio.CancelledError:
+            cancelled.append(candidate_id)
+            raise
+
+    monkeypatch.setattr("ats.orchestrator.run_evaluator_agent", fake_evaluator)
+    pool = CandidatePool(candidate_ids=["bad", "c1", "c2", "c3", "c4", "c5", "c6"], queries=[])
+
+    with pytest.raises(ValueError, match="invalid after 2 attempts"):
+        await asyncio.wait_for(
+            evaluate_candidates(
+                make_requirements(),
+                pool,
+                mcp_client=None,
+                settings=Settings(_env_file=None, eval_concurrency=3),
+            ),
+            timeout=5,
+        )
+
+    # Every evaluation that started (including one that took the slot "bad"
+    # freed) was cancelled mid-call; the rest never started. Nothing is left pending.
+    assert {"c1", "c2"} <= set(cancelled)
+    assert sorted(cancelled) == sorted(c for c in started if c != "bad")
+    assert len(started) < len(pool.candidate_ids)
+    pending = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+    assert pending == []

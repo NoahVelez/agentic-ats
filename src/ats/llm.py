@@ -53,6 +53,11 @@ class OpenAICompatibleClient:
             api_key=api_key,
             base_url=base_url,
         )
+        # Token counts let RUN_TOKEN_BUDGET apply to these providers too. There is
+        # no price table for them, so cost_usd stays 0.0.
+        self.tokens_in = 0
+        self.tokens_out = 0
+        self.cost_usd = 0.0
 
     async def complete(self, system: str, user: str) -> str:
         response = await self.client.chat.completions.create(
@@ -64,6 +69,11 @@ class OpenAICompatibleClient:
             response_format={"type": "json_object"},
         )
 
+        usage = getattr(response, "usage", None)
+        if usage is not None:
+            self.tokens_in += getattr(usage, "prompt_tokens", 0) or 0
+            self.tokens_out += getattr(usage, "completion_tokens", 0) or 0
+
         return response.choices[0].message.content or ""
 
 
@@ -73,6 +83,7 @@ CLAUDE_PRICES_PER_MTOK: dict[str, tuple[float, float]] = {
     "claude-haiku-5-5": (0.10, 0.50),
     "claude-sonnet-5-5": (2.00, 10.00),
     "claude-opus-5-5": (4.00, 20.00),
+    "claude-sonnet-4-6": (3.00, 15.00),
 }
 CLAUDE_LONG_PROMPT_PRICES_PER_MTOK: dict[str, tuple[int, float, float]] = {
     "claude-haiku-5-5": (100_000, 0.50, 2.50),
@@ -137,6 +148,73 @@ class AnthropicClient:
             raise ValueError("Claude declined to answer this request.")
 
         return "\n".join(block.text for block in response.content if block.type == "text")
+
+
+class BudgetExceededError(RuntimeError):
+    """Raised when a screening run has used up its token or cost budget."""
+
+
+class BudgetedLLMClient:
+    """Wrap an LLM client and stop the run once its token or cost budget is spent.
+
+    ``spent_tokens`` and ``spent_cost_usd`` are what the run used before this
+    client existed (for example, before a clarification pause), so the budget
+    covers the whole run. The budget is checked before every call, so no new
+    call starts once it is spent, and after every call, so the run stops as
+    soon as a call pushes it over. Calls already in flight still finish.
+
+    ``tokens_in``, ``tokens_out`` and ``cost_usd`` report only this client's
+    usage, like the wrapped client, so callers can add them to the run once.
+    """
+
+    def __init__(
+        self,
+        inner: LLMClient,
+        *,
+        token_budget: int,
+        cost_budget_usd: float,
+        spent_tokens: int = 0,
+        spent_cost_usd: float = 0.0,
+    ) -> None:
+        self.inner = inner
+        self.token_budget = token_budget
+        self.cost_budget_usd = cost_budget_usd
+        self.spent_tokens = spent_tokens
+        self.spent_cost_usd = spent_cost_usd
+
+    @property
+    def tokens_in(self) -> int:
+        return getattr(self.inner, "tokens_in", 0) or 0
+
+    @property
+    def tokens_out(self) -> int:
+        return getattr(self.inner, "tokens_out", 0) or 0
+
+    @property
+    def cost_usd(self) -> float:
+        return float(getattr(self.inner, "cost_usd", 0.0) or 0.0)
+
+    def check_budget(self) -> None:
+        """Raise ``BudgetExceededError`` if the run has gone over either budget."""
+        tokens = self.spent_tokens + self.tokens_in + self.tokens_out
+
+        if tokens > self.token_budget:
+            raise BudgetExceededError(
+                f"Run stopped: token budget exceeded ({tokens:,} of {self.token_budget:,} tokens)."
+            )
+
+        cost = self.spent_cost_usd + self.cost_usd
+
+        if cost > self.cost_budget_usd:
+            raise BudgetExceededError(
+                f"Run stopped: cost budget exceeded (${cost:.4f} of ${self.cost_budget_usd:.2f})."
+            )
+
+    async def complete(self, system: str, user: str) -> str:
+        self.check_budget()
+        response = await self.inner.complete(system, user)
+        self.check_budget()
+        return response
 
 
 def create_llm_client(settings: Settings | None = None) -> LLMClient:

@@ -4,6 +4,7 @@ import asyncio
 import json
 from datetime import UTC, datetime
 
+import pytest
 from fastapi import BackgroundTasks
 from fastapi.testclient import TestClient
 
@@ -571,3 +572,199 @@ def test_clarification_round_trip_resumes_screening(
     assert body["shortlist"]
     assert "At least 5 years" in fake_llm.requirement_prompts[-1]
     assert body["usage"]["tokens_in"] == fake_llm.tokens_in
+
+
+# SAVED TRACES AND RUN BUDGETS (real FastMCP server, fake Claude)
+
+
+def start_run_and_execute(tmp_path, dataset, indexed, monkeypatch, fake_llm, **overrides):
+    """Create a run through the API, run its background task, and return (runtime, run_id)."""
+    scheduled_tasks = []
+    monkeypatch.setattr(
+        BackgroundTasks,
+        "add_task",
+        lambda self, func, *args, **kwargs: scheduled_tasks.append((func, args, kwargs)),
+    )
+    monkeypatch.setattr("ats.api.create_llm_client", lambda settings: fake_llm)
+
+    settings = {"strong_hit": 0.3, "max_pool_size": 3, **overrides}
+    runtime = make_runtime(tmp_path, data_dir=dataset, chroma_dir=indexed[0], **settings)
+    client = TestClient(create_app(runtime, create_mcp(runtime)))
+
+    response = client.post("/api/runs", json={"job_id": JOB_ID})
+    assert response.status_code == 202
+    run_id = response.json()["run_id"]
+
+    func, args, kwargs = scheduled_tasks[0]
+    asyncio.run(func(*args, **kwargs))
+    return runtime, run_id
+
+
+def read_trace_events(runtime, run_id):
+    path = runtime.settings.runs_dir / run_id / "trace.jsonl"
+    assert path.is_file(), "the run saved no trace"
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_screening_run_saves_a_trace_whose_usage_matches_the_run(
+    tmp_path, dataset, indexed, monkeypatch
+):
+    fake_llm = FakeClaudeClient()
+    runtime, run_id = start_run_and_execute(tmp_path, dataset, indexed, monkeypatch, fake_llm)
+
+    state = runtime.run_store.get(run_id)
+    assert state.status == "awaiting_review"
+
+    events = read_trace_events(runtime, run_id)
+    names = [(e["agent"], e["event"]) for e in events]
+
+    assert names[0] == (None, "run_started")
+    assert ("requirements", "agent_completed") in names
+    assert ("search", "search_round") in names
+    assert ("search", "agent_completed") in names
+    assert ("evaluator", "stage_completed") in names
+    assert (None, "shortlist_ranked") in names
+    assert names[-1] == (None, "run_finished")
+    assert all(e["run_id"] == run_id for e in events)
+
+    # One event per evaluated candidate, matching the shortlist.
+    evaluated = {e["input"]["candidate_id"] for e in events if e["event"] == "candidate_evaluated"}
+    assert evaluated == {entry.candidate_id for entry in state.shortlist}
+
+    # Search rounds carry their loop round and stay within the cap.
+    rounds = [e["round"] for e in events if e["event"] == "search_round"]
+    assert rounds == list(range(1, len(rounds) + 1))
+    assert len(rounds) <= runtime.settings.max_search_rounds
+
+    # Summing the trace gives the run's totals (no double counting).
+    assert sum(e["tokens_in"] for e in events) == state.usage.tokens_in == fake_llm.tokens_in
+    assert sum(e["tokens_out"] for e in events) == state.usage.tokens_out
+    assert sum(e["cost_usd"] for e in events) == pytest.approx(state.usage.cost_usd)
+    assert events[-1]["output"]["status"] == "awaiting_review"
+
+
+def test_run_stops_when_the_token_budget_is_exceeded(tmp_path, dataset, indexed, monkeypatch):
+    fake_llm = FakeClaudeClient()  # 120 tokens per call
+
+    # The Requirements call (120 tokens) fits; the first evaluation pushes
+    # the run to 240 > 200. With one evaluation at a time, the other
+    # candidates must never reach the model.
+    runtime, run_id = start_run_and_execute(
+        tmp_path,
+        dataset,
+        indexed,
+        monkeypatch,
+        fake_llm,
+        run_token_budget=200,
+        eval_concurrency=1,
+    )
+
+    state = runtime.run_store.get(run_id)
+
+    assert state.status == "failed"
+    assert state.error == "Run stopped: token budget exceeded (240 of 200 tokens)."
+    assert fake_llm.calls == 2
+    # Spend up to the stop is still recorded.
+    assert (state.usage.tokens_in, state.usage.tokens_out) == (200, 40)
+
+    events = read_trace_events(runtime, run_id)
+    stop = next(e for e in events if e["event"] == "budget_exceeded")
+    assert stop["stage"] == "evaluating"
+    assert stop["output"]["reason"] == "budget_exceeded"
+    assert not any(e["event"] == "candidate_evaluated" for e in events)
+    assert events[-1]["output"]["status"] == "failed"
+
+    # The failed stage's spend is on a stage_failed event, so the trace still
+    # adds up to the run's totals.
+    failed = next(e for e in events if e["event"] == "stage_failed")
+    assert (failed["stage"], failed["tokens_in"]) == ("evaluating", 100)
+    assert sum(e["tokens_in"] for e in events) == state.usage.tokens_in
+    assert sum(e["tokens_out"] for e in events) == state.usage.tokens_out
+
+
+def test_run_stops_when_the_cost_budget_is_exceeded(tmp_path, dataset, indexed, monkeypatch):
+    fake_llm = FakeClaudeClient()  # $0.001 per call
+
+    runtime, run_id = start_run_and_execute(
+        tmp_path,
+        dataset,
+        indexed,
+        monkeypatch,
+        fake_llm,
+        run_cost_budget_usd=0.0005,
+    )
+
+    state = runtime.run_store.get(run_id)
+
+    assert state.status == "failed"
+    assert "cost budget exceeded" in state.error
+    assert fake_llm.calls == 1
+    assert state.usage.cost_usd == pytest.approx(0.001)
+
+
+# INDUCED INCIDENTS (docs/incidents/)
+
+
+def test_inc005_mcp_connection_lost_mid_run_fails_cleanly(tmp_path, dataset, indexed, monkeypatch):
+    """INC-005: the MCP connection drops during evaluation."""
+    from fastmcp import Client
+
+    class DroppingClient(Client):
+        calls = 0
+
+        async def call_tool(self, name, *args, **kwargs):
+            DroppingClient.calls += 1
+            if name == "search_candidate":
+                raise ConnectionError("MCP connection lost (induced)")
+            return await super().call_tool(name, *args, **kwargs)
+
+    monkeypatch.setattr("ats.api.Client", DroppingClient)
+    fake_llm = FakeClaudeClient()
+    runtime, run_id = start_run_and_execute(tmp_path, dataset, indexed, monkeypatch, fake_llm)
+
+    state = runtime.run_store.get(run_id)
+    assert state.status == "failed"
+    assert state.error == (
+        "Screening run failed during evaluating (ConnectionError). Check the application logs."
+    )
+    # No partial shortlist is presented as a result.
+    assert state.shortlist == []
+
+    events = read_trace_events(runtime, run_id)
+    failed = next(e for e in events if e["event"] == "run_failed")
+    assert (failed["stage"], failed["output"]) == ("evaluating", {"error_type": "ConnectionError"})
+    assert sum(e["tokens_in"] for e in events) == state.usage.tokens_in == fake_llm.tokens_in
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="INC-006: citations are not checked until the Verifier (SPEC 4.4, Abdullah) exists",
+)
+def test_inc006_claim_citing_another_candidates_chunk_does_not_score(
+    tmp_path, dataset, indexed, monkeypatch
+):
+    """INC-006: a met claim cites a chunk that belongs to a different candidate."""
+
+    class ForgingClaude(FakeClaudeClient):
+        async def complete(self, system, user):
+            response = await super().complete(system, user)
+            if "Candidate ID: " not in user:
+                return response
+            evaluation = json.loads(response)
+            evaluation["claims"][0] = {
+                "requirement_id": "R1",
+                "verdict": "met",
+                "quote": "Led a team of 8 analysts",
+                "chunk_id": "cand_9999:experience:0",  # not this candidate's chunk
+                "reasoning": "Forged evidence.",
+            }
+            return json.dumps(evaluation)
+
+    runtime, run_id = start_run_and_execute(
+        tmp_path, dataset, indexed, monkeypatch, ForgingClaude()
+    )
+
+    state = runtime.run_store.get(run_id)
+    assert state.status == "awaiting_review"
+    # Today every candidate gets R1's full weight (3.0) from forged evidence.
+    assert all(entry.score == 0 for entry in state.shortlist)
