@@ -1,5 +1,6 @@
 """Streamlit recruiter dashboard for the Agentic ATS."""
 
+import hmac
 import os
 
 import httpx
@@ -13,6 +14,57 @@ API_BASE_URL = os.getenv(
 API_KEY = os.getenv("APP_API_KEY", "")
 
 HEADERS = {"X-API-Key": API_KEY} if API_KEY else {}
+
+DEMO_CANDIDATES = [
+    {
+        "rank": 1,
+        "candidate_id": "demo_candidate_01",
+        "score": 0.91,
+        "flags": [],
+        "evaluation": {
+            "claims": [
+                {
+                    "requirement_id": "R1",
+                    "verdict": "met",
+                    "reasoning": "Illustrative example of directly supported team leadership.",
+                    "quote": "Led an analytics team of eight.",
+                    "chunk_id": "demo_candidate_01:experience:1",
+                },
+                {
+                    "requirement_id": "R2",
+                    "verdict": "met",
+                    "reasoning": "Illustrative example of directly supported SQL experience.",
+                    "quote": "Built SQL reports for monthly business reviews.",
+                    "chunk_id": "demo_candidate_01:skills:1",
+                },
+            ],
+        },
+    },
+    {
+        "rank": 2,
+        "candidate_id": "demo_candidate_02",
+        "score": 0.76,
+        "flags": ["Example: one requirement needs clearer evidence."],
+        "evaluation": {
+            "claims": [
+                {
+                    "requirement_id": "R1",
+                    "verdict": "partially_met",
+                    "reasoning": "Illustrative example of evidence that needs recruiter review.",
+                    "quote": "Partnered with analysts on weekly reporting.",
+                    "chunk_id": "demo_candidate_02:experience:1",
+                },
+                {
+                    "requirement_id": "R2",
+                    "verdict": "met",
+                    "reasoning": "Illustrative example of directly supported SQL experience.",
+                    "quote": "Used SQL to prepare operational reports.",
+                    "chunk_id": "demo_candidate_02:skills:1",
+                },
+            ],
+        },
+    },
+]
 
 
 st.set_page_config(
@@ -227,25 +279,60 @@ if job:
     with st.expander("View job description"):
         st.write(job["text"])
 
-if st.button(
-    "Start candidate screening",
-    type="primary",
-):
-    result = api_request(
-        "POST",
-        "/api/runs",
-        json={
-            "job_id": selected_job_id,
-            "mode": "agentic",
-        },
-    )
+st.subheader("Precomputed demo shortlist")
+st.info(
+    "Illustrative synthetic example only. These rankings, scores, and evidence are not from a "
+    "live screening run and do not represent real candidates."
+)
 
-    if result:
-        st.session_state["active_run_id"] = result["run_id"]
-        # Safe to set here: the Run ID widget has not been drawn yet this run.
-        st.session_state["run_id_input"] = result["run_id"]
-        st.success(f"Screening started: {result['run_id']}")
-        st.rerun()
+for candidate in DEMO_CANDIDATES:
+    show_candidate(candidate)
+
+st.subheader("Optional live screening")
+
+live_run_passcode = os.getenv("LIVE_RUN_PASSCODE", "")
+
+if not live_run_passcode:
+    st.warning("Live screening is disabled for this deployment.")
+else:
+    if "live_screening_unlocked" not in st.session_state:
+        st.session_state["live_screening_unlocked"] = False
+
+    if st.session_state["live_screening_unlocked"]:
+        if st.button("Lock live screening"):
+            st.session_state["live_screening_unlocked"] = False
+            st.rerun()
+    else:
+        with st.form("live_screening_unlock_form"):
+            entered_passcode = st.text_input("Live screening passcode", type="password")
+            unlock_submitted = st.form_submit_button("Unlock live screening")
+
+        if unlock_submitted:
+            if hmac.compare_digest(entered_passcode, live_run_passcode):
+                st.session_state["live_screening_unlocked"] = True
+                st.rerun()
+            else:
+                st.error("Incorrect live screening passcode.")
+
+    if st.session_state["live_screening_unlocked"] and st.button(
+        "Start live candidate screening",
+        type="primary",
+    ):
+        result = api_request(
+            "POST",
+            "/api/runs",
+            json={
+                "job_id": selected_job_id,
+                "mode": "agentic",
+            },
+        )
+
+        if result:
+            st.session_state["active_run_id"] = result["run_id"]
+            # Safe to set here: the Run ID widget has not been drawn yet this run.
+            st.session_state["run_id_input"] = result["run_id"]
+            st.success(f"Screening started: {result['run_id']}")
+            st.rerun()
 
 st.divider()
 

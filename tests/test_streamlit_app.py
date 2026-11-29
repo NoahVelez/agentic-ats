@@ -76,11 +76,16 @@ class FakeBackend:
 def backend(monkeypatch):
     fake = FakeBackend()
     monkeypatch.setattr(httpx, "request", fake)
+    monkeypatch.setenv("LIVE_RUN_PASSCODE", "test-live-passcode")
     return fake
 
 
 def button(app, label):
     return next(b for b in app.button if b.label == label)
+
+
+def text_input(app, label):
+    return next(widget for widget in app.text_input if widget.label == label)
 
 
 def test_dashboard_shows_backend_status_and_jobs(backend):
@@ -91,6 +96,25 @@ def test_dashboard_shows_backend_status_and_jobs(backend):
     assert any("Vector store loaded: True" in m.value for m in app.sidebar.markdown)
     assert app.selectbox[0].options == ["Analytics Manager (jd_analytics_mgr)"]
     assert any(JOB["text"] in m.value for m in app.markdown)
+    assert any("Illustrative synthetic example only" in message.value for message in app.info)
+    assert not any(b.label == "Start live candidate screening" for b in app.button)
+
+
+def test_live_screening_requires_passcode(backend):
+    app = AppTest.from_file(APP_PATH, default_timeout=30).run()
+
+    text_input(app, "Live screening passcode").set_value("wrong-passcode")
+    button(app, "Unlock live screening").click().run()
+
+    assert not app.exception
+    assert any(e.value == "Incorrect live screening passcode." for e in app.error)
+    assert not any(path == "/api/runs" for _, path, _ in backend.calls)
+
+    text_input(app, "Live screening passcode").set_value("test-live-passcode")
+    button(app, "Unlock live screening").click().run()
+
+    assert not app.exception
+    assert any(b.label == "Start live candidate screening" for b in app.button)
 
 
 def test_backend_unavailable_shows_errors(monkeypatch):
@@ -129,10 +153,12 @@ def test_start_screening_then_refresh_shows_run(backend):
     )
 
     app = AppTest.from_file(APP_PATH, default_timeout=30).run()
-    button(app, "Start candidate screening").click().run()
+    text_input(app, "Live screening passcode").set_value("test-live-passcode")
+    button(app, "Unlock live screening").click().run()
+    button(app, "Start live candidate screening").click().run()
 
     assert ("POST", "/api/runs", {"job_id": JOB["job_id"], "mode": "agentic"}) in (backend.calls)
-    assert app.text_input[0].value == RUN_ID
+    assert text_input(app, "Run ID").value == RUN_ID
 
     button(app, "Refresh run status").click().run()
 
@@ -149,9 +175,19 @@ def test_start_screening_then_refresh_shows_run(backend):
     assert any("Output tokens: 39,661" in m.value for m in app.markdown)
 
 
+def test_live_screening_is_disabled_without_passcode(monkeypatch, backend):
+    monkeypatch.delenv("LIVE_RUN_PASSCODE")
+    app = AppTest.from_file(APP_PATH, default_timeout=30).run()
+
+    assert not app.exception
+    assert any("Live screening is disabled for this deployment." in e.value for e in app.warning)
+    assert not any(b.label == "Start live candidate screening" for b in app.button)
+    assert not any(path == "/api/runs" for _, path, _ in backend.calls)
+
+
 def test_refresh_unknown_run_shows_api_error(backend):
     app = AppTest.from_file(APP_PATH, default_timeout=30).run()
-    app.text_input[0].set_value("run_unknown").run()
+    text_input(app, "Run ID").set_value("run_unknown").run()
     button(app, "Refresh run status").click().run()
 
     assert not app.exception
@@ -169,7 +205,7 @@ def test_clarification_answers_are_submitted_and_form_clears(backend):
     )
 
     app = AppTest.from_file(APP_PATH, default_timeout=30).run()
-    app.text_input[0].set_value(RUN_ID).run()
+    text_input(app, "Run ID").set_value(RUN_ID).run()
     button(app, "Refresh run status").click().run()
 
     assert len(app.text_area) == 2
@@ -199,14 +235,14 @@ def test_typed_run_id_is_kept_after_a_run_was_loaded(backend):
     """Regression: the Run ID box was rebuilt whenever the loaded run changed,
     so the next ID a recruiter typed was discarded and the old one came back."""
     app = AppTest.from_file(APP_PATH, default_timeout=30).run()
-    app.text_input[0].set_value(RUN_ID).run()
+    text_input(app, "Run ID").set_value(RUN_ID).run()
     button(app, "Refresh run status").click().run()
     assert app.metric
 
-    app.text_input[0].set_value("run_unknown").run()
-    assert app.text_input[0].value == "run_unknown"
+    text_input(app, "Run ID").set_value("run_unknown").run()
+    assert text_input(app, "Run ID").value == "run_unknown"
 
     button(app, "Refresh run status").click().run()
     assert not app.exception
-    assert app.text_input[0].value == "run_unknown"
+    assert text_input(app, "Run ID").value == "run_unknown"
     assert any("Run not found" in error.value for error in app.error)
