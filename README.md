@@ -119,7 +119,78 @@ uv run ruff format --check .
 
 Tests need no network and no keys. CI runs the same three commands on every pull request.
 
-## Team
+## Team contributions and implementation status
 
-Abdullah Rafiq, Sairamya Macha, Noah Velez. Ownership and milestones are in
-[SPEC §16](docs/specs/SPEC.md#16-ownership-and-milestones).
+This section summarizes how each person's work fits into the shared Agentic ATS system. Colors
+credit the contributor recorded in Git history for implemented work. The
+[SPEC §16 ownership table](docs/specs/SPEC.md#16-ownership-and-milestones) records planned
+responsibilities; when someone else implemented that work, this summary credits the implementer.
+The diagram separates contributor attribution from component implementation status.
+
+### Color key
+
+| Color | Contributor |
+|---|---|
+| Blue | Noah Velez |
+| Green | Sairamya Macha |
+| Purple | Abdullah Rafiq |
+
+### How the contributions connect
+
+```mermaid
+flowchart LR
+    Seed[Committed job seed] --> Generator[Synthetic data generator]
+    Generator --> Profiles[Generated candidate profiles]
+    Generator --> AnswerKey["Answer-key implementation (Noah)"]
+    Profiles --> Ingest[Chunking, redaction, embeddings, Chroma]
+    AnswerKey --> Ingest
+    Ingest --> MCP[FastMCP server and resume tools]
+    MCP --> Agents[Requirements, Search, and Evaluator agents]
+    Agents --> Orchestrator[Orchestrator]
+    Orchestrator --> API[FastAPI routes]
+    API --> UI[Streamlit dashboard]
+    UI --> Shortlist[Ranked shortlist for recruiter review]
+
+    Retrieval["BM25 and embedding retrieval (implemented by Noah; not wired into live API/evaluation)"] -. planned comparison .-> Metrics["Baseline metrics / run_eval (not implemented)"]
+    Orchestrator --> TraceWriter["Trace writer module (Noah)"]
+    Orchestrator --> TraceEvents["Trace event integration (Sairamya)"]
+    MCP -. quote-check tool .-> Verifier["Verifier agent (not implemented)"]
+    API -. induced failure tests .-> Incidents["Incident log and process (current entries by Sairamya)"]
+    Docker[Docker image and Render deployment] --> API
+    Docker --> Ingest
+
+    classDef noah fill:#dbeafe,stroke:#2563eb,color:#172554,stroke-width:2px;
+    classDef sairamya fill:#dcfce7,stroke:#16a34a,color:#14532d,stroke-width:2px;
+    classDef abdullah fill:#f3e8ff,stroke:#9333ea,color:#581c87,stroke-width:2px;
+
+    class Seed,Generator,Profiles,AnswerKey,Ingest,MCP,Retrieval,TraceWriter,Docker noah;
+    class Agents,Orchestrator,API,UI,Shortlist,TraceEvents,Incidents sairamya;
+    class Metrics,Verifier abdullah;
+```
+
+### Contributions and status
+
+| Contributor | Main contribution areas | Current status |
+|---|---|---|
+| **Noah** | Synthetic profile and answer-key implementation, chunking and PII redaction, FastEmbed and Chroma, FastMCP server/tools, baseline retrieval, trace-writer module, and deployment. | These implemented components are attributed to Noah in the current Git history. Baseline retrieval is not wired into the live API modes or an evaluation report. |
+| **Sairamya** | Requirements, Search, and Evaluator agents; orchestrator; FastAPI routes; Streamlit UI; trace-event integration; current incident-log entries. | The agentic screening path and hosted UI/API work end to end through a ranked shortlist. Run tracing and incident entries are present in Sairamya-authored changes. In-app recruiter decisions and trace views remain outstanding. |
+| **Abdullah** | Answer-key design, baselines, metrics/`run_eval`, tracing, Verifier, and incident process (areas listed in SPEC §16). | See the diagram for the team component map. |
+
+### Suggested presentation handoff
+
+1. **Noah:** explain where the synthetic profiles and answer key come from, how resume text becomes
+   searchable evidence, and how the hosted image is prepared.
+2. **Sairamya:** show how the agents use the API and dashboard to produce the shortlist; describe
+   the trace and incident-log work present in the repository.
+3. **Abdullah:** cover his assigned component areas and how they fit into the shared project.
+4. **Together:** state that the shortlist ends at `awaiting_review`; a recruiter decision workflow is
+   future work.
+
+### Attribution note
+
+This summary uses file-level commit authors across the available repository history for implemented
+work, and the SPEC for original responsibility assignments. Git does not capture unrecorded
+contributions or work committed under a different identity.
+
+For the shared live walkthrough, use the
+[demo and grading guide](docs/onboarding/03-demo-and-grading.md).
