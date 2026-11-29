@@ -17,6 +17,7 @@ New to the project? Follow these short guides:
 1. [Project overview](docs/onboarding/01-overview.md)
 2. [Run it locally](docs/onboarding/02-run-locally.md)
 3. [Demo and grading guide](docs/onboarding/03-demo-and-grading.md)
+4. [Deploy and run the hosted demo](docs/onboarding/04-deployment.md)
 
 ## Status
 
@@ -27,11 +28,11 @@ New to the project? Follow these short guides:
 | Baseline retrieval | BM25 and embedding retrieval functions exist; not wired into API run modes or evaluation yet. |
 | Agents and screening pipeline | Requirements, Search, and Evaluator agents with an orchestrator are implemented. The Verifier is not implemented, so citations are not checked before claims affect scores. |
 | REST API | Jobs, run creation/status, and clarification routes are implemented. Decision, trace, candidate-detail, and evaluation routes are still outstanding; `keyword` and `embedding` run modes return 501. |
-| Streamlit UI | Starts and refreshes agentic runs and displays shortlists. Recruiter decisions, trace, and evaluation views are outstanding. |
-| End-to-end smoke | Local UI-to-API screening has been exercised through the shortlist; runs stop at `awaiting_review`. This does not validate evaluation quality or complete recruiter review. |
+| Streamlit UI | Public dashboard is connected to the API. It displays an illustrative sample by default and supports passcode-gated live runs. Recruiter decisions, trace, and evaluation views are outstanding. |
+| End-to-end smoke | Local and hosted UI-to-API screening have been exercised through the shortlist; runs stop at `awaiting_review`. This does not validate evaluation quality or complete recruiter review. |
 | Evaluation | `run_eval`, comparison metrics, and a report are not implemented yet. |
 | Incidents | Six incidents are logged; five are fixed and INC-006 (citation verification) remains open. See the [incident index](docs/incidents/README.md). |
-| Deployment | Not deployed; no live URLs yet. |
+| Deployment | Live on Render: [dashboard](https://agentic-ats-dashboard.onrender.com) and [API health](https://agentic-ats-api.onrender.com/api/health). |
 
 ## Run it locally
 
@@ -70,6 +71,7 @@ EMBEDDING_PROVIDER=fastembed
 LLM_PROVIDER=claude
 LLM_MODEL=claude-haiku-5-5
 LLM_API_KEY=your-Anthropic-key
+STRONG_HIT=0.506
 ```
 
 Then generate the index with the configured embedding model and start the API and UI as above:
@@ -80,29 +82,25 @@ uv run python scripts/ingest.py
 
 The first `fastembed` use downloads the model. The generator has separate `DATAGEN_LLM_*` settings;
 the offline generator does not need them. App LLM providers are configurable (`claude`, `groq`, or
-`openai`); only the selected provider is used. Run cost and token budgets are configurable in
-`.env`.
+`openai`); only the selected provider is used. `STRONG_HIT=0.506` is calibrated for the current
+seed-42 dataset with `BAAI/bge-small-en-v1.5`; recalibrate if the embedding model or dataset changes.
+Run cost and token budgets are configurable in `.env`.
 
-## Deployment preparation
+## Deployment
 
-The API Docker image builds the FastEmbed model, offline synthetic dataset, and Chroma index into
-the image; no LLM key is needed at build time. Test the image locally:
+The API and dashboard are deployed on Render. See the [hosted deployment guide](docs/onboarding/04-deployment.md)
+for service settings, secrets, validation, and demo steps. The API Docker image builds the FastEmbed
+model, offline synthetic dataset, and Chroma index into the image; no LLM key is needed at build
+time. Test the image locally:
 
 ```powershell
 docker build --tag agentic-ats .
 docker run --rm --publish 8000:8000 agentic-ats
 ```
 
-Then check `http://localhost:8000/api/health` and `http://localhost:8000/api/jobs`. For a hosted
-service, keep `LLM_API_KEY`, `APP_API_KEY`, and `MCP_API_KEY` in the host's secret settings, never
-in the image or repository. Persist `RUNS_DIR` on a mounted volume if run history must survive
-restarts.
-
-The dashboard defaults to a clearly labeled, synthetic example shortlist. Live screening is only
-available after a visitor enters the `LIVE_RUN_PASSCODE`. Configure `API_BASE_URL`, `APP_API_KEY`,
-and `LIVE_RUN_PASSCODE` as secrets/environment variables in the UI host. Keep `LLM_API_KEY` in the
-API host's secret settings; do not put it in the UI host or repository. If `LIVE_RUN_PASSCODE` is
-unset, live screening stays disabled.
+Then check `http://localhost:8000/api/health`. Keep all credentials in service secret settings,
+never in the image or repository. The dashboard defaults to a clearly labeled illustrative
+shortlist; live screening requires `LIVE_RUN_PASSCODE`.
 
 ## Configuration and secrets
 

@@ -31,9 +31,10 @@ their work in retrieved resume text instead of treating model memory as evidence
 ## What works today—and what does not
 
 - **Implemented:** synthetic data, resume indexing and redaction, MCP tools, three agents, a
-  screening pipeline, API, and dashboard.
+  screening pipeline, API, dashboard, and public Render deployment. See the
+  [deployment guide](04-deployment.md).
 - **Not yet implemented:** the Verifier that checks citations before they affect scores; in-app
-  approve/reject/closer-look actions; baseline comparison and evaluation report; public deployment.
+  approve/reject/closer-look actions; baseline comparison and evaluation report.
 - **Current run ending:** `awaiting_review` means the shortlist is ready. The current app does not
   yet collect a decision or move the run to `completed`.
 
@@ -55,4 +56,5 @@ The first three agents run today. The Verifier is planned work, not part of the 
 
 1. [Run it locally](02-run-locally.md).
 2. Follow the [demo and grading guide](03-demo-and-grading.md).
-3. For the full design, see the [technical specification](../specs/SPEC.md).
+3. Use the [hosted deployment guide](04-deployment.md) for the public demo.
+4. For the full design, see the [technical specification](../specs/SPEC.md).

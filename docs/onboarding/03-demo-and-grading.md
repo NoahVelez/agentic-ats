@@ -7,8 +7,10 @@ distinguish completed work from planned work.
 
 ### Before presenting
 
-- Start the API and dashboard using [the local run guide](02-run-locally.md).
-- For a fresh agentic run, confirm Claude settings and available API budget first.
+- Open the [hosted dashboard](https://agentic-ats-dashboard.onrender.com). Free services can take
+  50 seconds or more to wake up; allow time for a cold start.
+- The dashboard's two-candidate sample is illustrative. For a live run, use the passcode and
+  confirm Claude access and available API budget first. See the [deployment guide](04-deployment.md).
 - Keep the demo on synthetic resumes only.
 
 ### Walkthrough
@@ -16,16 +18,18 @@ distinguish completed work from planned work.
 1. **State the problem:** keyword search can miss a qualified resume that describes experience
    differently, and can overvalue resumes that merely repeat job keywords.
 2. **Show the selected job description** in the dashboard.
-3. **Start a screening run.** Explain that separate agents handle requirements, search, and
-   evaluation, while MCP tools retrieve resume information.
-4. **Show the ranked shortlist.** Expand a candidate to show requirement claims, quoted resume
+3. **Show the illustrative sample**, then distinguish it from generated synthetic resumes used by a
+   live run.
+4. **Start one live screening run** if API access and budget are available. Explain that separate
+   agents handle requirements, search, and evaluation, while MCP tools retrieve resume information.
+5. **Show the ranked shortlist.** Expand a candidate to show requirement claims, quoted resume
    evidence, scores, and any flags.
-5. **Be clear about the handoff:** the run reaches `awaiting_review`; a recruiter is expected to
+6. **Be clear about the handoff:** the run reaches `awaiting_review`; a recruiter is expected to
    make the final decision. The current dashboard does not save approve/reject decisions.
-6. **Show the incident log** and one or two regression tests to demonstrate how failures were
+7. **Show the incident log** and one or two regression tests to demonstrate how failures were
    investigated and fixed.
-7. **Name the remaining limits:** citation verification, in-app review actions, baseline comparison,
-   evaluation metrics, and public deployment are not complete.
+8. **Name the remaining limits:** citation verification, in-app review actions, baseline comparison,
+   and evaluation metrics are not complete.
 
 ```mermaid
 flowchart LR
@@ -44,8 +48,8 @@ The source is the course [project requirements](../specs/project_requirements.md
 |---|---|---|
 | Multi-agent system | Requirements, Search, and Evaluator agents working together. | **Demonstrated locally.** |
 | At least one enrichment | MCP resume tools and RAG over the indexed synthetic resumes. | **Implemented.** |
-| Working UI | Streamlit dashboard connected to the API. | **Demonstrated locally.** |
-| Public hosting and live URL | Public API and dashboard URLs. | **Not done yet.** Do not present localhost as public hosting. |
+| Working UI | Streamlit dashboard connected to the API. | **Hosted and demonstrated.** |
+| Public hosting and live URL | Public API and dashboard URLs. | **Deployed.** [Dashboard](https://agentic-ats-dashboard.onrender.com) · [API health](https://agentic-ats-api.onrender.com/api/health). |
 | GitHub repo and secrets discipline | `.env.example`, ignored local `.env`, and committed source/docs. | **In place; keep keys out of commits and screenshots.** |
 | Incident log | At least four induced incidents, expected vs. actual behavior, fixes, and regression evidence. | **Six induced entries are logged; five fixed, one open.** See the [incident index](../incidents/README.md). |
 | Teamwork | Ownership in the spec and collaboration in the repository history. | **Show the ownership table and relevant commits if asked.** |
@@ -64,6 +68,7 @@ The source is the course [project requirements](../specs/project_requirements.md
   passed verification.
 - **Has the system beaten the baselines?** Not established yet. The evaluation runner and comparison
   report are outstanding.
-- **Is it hosted publicly?** Not yet. Public hosting is a course requirement and remains open work.
+- **Is it hosted publicly?** Yes. The [dashboard](https://agentic-ats-dashboard.onrender.com) and
+  [API health endpoint](https://agentic-ats-api.onrender.com/api/health) are hosted on Render.
 
 For the full design and planned workflow, see the [technical specification](../specs/SPEC.md).
