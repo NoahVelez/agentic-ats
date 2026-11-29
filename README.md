@@ -98,9 +98,11 @@ service, keep `LLM_API_KEY`, `APP_API_KEY`, and `MCP_API_KEY` in the host's secr
 in the image or repository. Persist `RUNS_DIR` on a mounted volume if run history must survive
 restarts.
 
-**The public demo is not deployment-ready yet:** the dashboard currently lets a visitor start a
-live run. Add the planned precomputed-demo default and passcode gate before publishing an app that
-has an LLM key configured.
+The dashboard defaults to a clearly labeled, synthetic example shortlist. Live screening is only
+available after a visitor enters the `LIVE_RUN_PASSCODE`. Configure `API_BASE_URL`, `APP_API_KEY`,
+and `LIVE_RUN_PASSCODE` as secrets/environment variables in the UI host. Keep `LLM_API_KEY` in the
+API host's secret settings; do not put it in the UI host or repository. If `LIVE_RUN_PASSCODE` is
+unset, live screening stays disabled.
 
 ## Configuration and secrets
 
