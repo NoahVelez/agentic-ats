@@ -10,6 +10,14 @@ The project asks whether a small multi-agent system beats keyword and embedding 
 finding qualified candidates who use different wording ("hidden gems") and at rejecting resumes
 that only list keywords. The design is in [docs/specs/SPEC.md](docs/specs/SPEC.md).
 
+## Reviewer onboarding
+
+New to the project? Follow these short guides:
+
+1. [Project overview](docs/onboarding/01-overview.md)
+2. [Run it locally](docs/onboarding/02-run-locally.md)
+3. [Demo and grading guide](docs/onboarding/03-demo-and-grading.md)
+
 ## Status
 
 | Part | State |
