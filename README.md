@@ -83,6 +83,25 @@ the offline generator does not need them. App LLM providers are configurable (`c
 `openai`); only the selected provider is used. Run cost and token budgets are configurable in
 `.env`.
 
+## Deployment preparation
+
+The API Docker image builds the FastEmbed model, offline synthetic dataset, and Chroma index into
+the image; no LLM key is needed at build time. Test the image locally:
+
+```powershell
+docker build --tag agentic-ats .
+docker run --rm --publish 8000:8000 agentic-ats
+```
+
+Then check `http://localhost:8000/api/health` and `http://localhost:8000/api/jobs`. For a hosted
+service, keep `LLM_API_KEY`, `APP_API_KEY`, and `MCP_API_KEY` in the host's secret settings, never
+in the image or repository. Persist `RUNS_DIR` on a mounted volume if run history must survive
+restarts.
+
+**The public demo is not deployment-ready yet:** the dashboard currently lets a visitor start a
+live run. Add the planned precomputed-demo default and passcode gate before publishing an app that
+has an LLM key configured.
+
 ## Configuration and secrets
 
 Copy `.env.example` to `.env` and fill in what you need. `.env` is gitignored; never commit keys.

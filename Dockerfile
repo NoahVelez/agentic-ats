@@ -14,10 +14,14 @@ RUN uv sync --locked --no-dev --no-install-project
 
 COPY src ./src
 COPY scripts ./scripts
+COPY data/jd_seeds/analytics_manager.yaml ./data/jd_seeds/analytics_manager.yaml
 RUN uv sync --locked --no-dev
 
-# Fetch the embedding model into EMBEDDING_CACHE_DIR now, then forbid downloads at runtime.
-RUN uv run --no-sync python scripts/download_model.py
+# Build the model, synthetic dataset, and Chroma index into the image so it can serve jobs
+# immediately after deployment without needing generated files or API keys at runtime.
+RUN uv run --no-sync python scripts/download_model.py \
+    && uv run --no-sync python scripts/generate_data.py --offline \
+    && uv run --no-sync python scripts/ingest.py
 ENV HF_HUB_OFFLINE=1
 
 EXPOSE 8000
