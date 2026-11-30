@@ -153,7 +153,8 @@ def score_candidate(
     """Calculate weighted points from verified claims.
 
     Met = 1.0, partial = 0.5, missing = 0.
-    Unverified claims do not contribute to the score.
+    Unverified claims do not contribute to the score, and unverified must-haves
+    are flagged for conservative ranking.
     """
     requirement_by_id = {requirement.id: requirement for requirement in requirements.requirements}
 
@@ -167,6 +168,8 @@ def score_candidate(
             continue
 
         if claim.verdict == "unverified":
+            if requirement.kind == "must":
+                flags.append("unverified_must_have")
             continue
 
         if claim.verdict == "met":
@@ -418,7 +421,9 @@ def rank_candidates(
 
     ranked.sort(
         key=lambda candidate: (
-            "missing_must_have" in candidate["flags"],
+            any(
+                flag in candidate["flags"] for flag in ("missing_must_have", "unverified_must_have")
+            ),
             -candidate["score"],
             candidate["candidate_id"],
         )
