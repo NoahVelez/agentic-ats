@@ -21,6 +21,10 @@ flowchart LR
     MCP --> Index[Chroma index]
     Index --> Resumes[Generated synthetic resumes]
     Agents --> Claude[Claude API]
+    Agents --> Verifier[Verifier]
+    Verifier --> Claude
+    Verifier -->|Rejected claims| Agents
+    Verifier --> API
     API --> UI
 ```
 
@@ -65,9 +69,9 @@ search agent but is not a guarantee of ranking quality.
    live agent run.
 4. For a live demo, enter the passcode, start one screening run, and refresh its status.
 5. Expand **Run usage** to show token counts and estimated cost.
-6. Explain that `awaiting_review` means the ranked shortlist is ready. In-app recruiter decisions
-   are not implemented. Citation verification is in the code but reaches the hosted demo only after
-   a redeploy.
+6. Explain that `awaiting_review` means the ranked shortlist is ready. The hosted API now runs the
+   Verifier before returning the shortlist (deployed at `a92fc74`); the dashboard does not expose
+   per-stage trace events. In-app recruiter decisions are not implemented.
 
 The live run uses generated synthetic resumes, not real applicant data. Starting a run can incur
 Anthropic charges. Do not repeat runs unnecessarily, and do not present scores as hiring decisions.

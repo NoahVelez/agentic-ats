@@ -38,7 +38,9 @@ flowchart LR
     A[Choose job] --> B[Start screening]
     B --> C[Requirements and search]
     C --> D[Evaluate candidates]
-    D --> E[Review ranked shortlist and evidence]
+    D --> V[Verify claims]
+    V -->|Rejected claims| D
+    V --> E[Review ranked shortlist and evidence]
     E --> F[Recruiter decides outside the current app]
 ```
 
@@ -48,7 +50,7 @@ The source is the course [project requirements](../specs/project_requirements.md
 
 | Requirement | Evidence to show | Current status |
 |---|---|---|
-| Multi-agent system | Requirements, Search, Evaluator, and Verifier agents working together. | **Demonstrated locally.** |
+| Multi-agent system | Requirements, Search, Evaluator, and Verifier agents working together. | **Demonstrated locally and in the hosted synthetic run.** |
 | At least one enrichment | MCP resume tools and RAG over the indexed synthetic resumes. | **Implemented.** |
 | Working UI | Streamlit dashboard connected to the API. | **Hosted and demonstrated.** |
 | Public hosting and live URL | Public API and dashboard URLs. | **Deployed.** [Dashboard](https://agentic-ats-dashboard.onrender.com) · [API health](https://agentic-ats-api.onrender.com/api/health). |
@@ -67,8 +69,9 @@ The source is the course [project requirements](../specs/project_requirements.md
   decision.
 - **Are citations verified today?** Yes, in the pipeline: every met or partial claim is checked by
   the Verifier, and claims that still fail after re-evaluation score zero (`unverified`). An LLM
-  judge can still be persuaded by text written to look like experience (INC-010). The hosted demo
-  needs a redeploy to include it.
+  judge can still be persuaded by misleading text. The deterministic checks catch the planted
+  prompt-injection wording in INC-010; do not claim immunity to all prompt-injection attempts. The
+  hosted demo includes the Verifier (deployed at `a92fc74`).
 - **Has the system beaten the baselines?** Partly. With the true requirements, the Evaluator and
   Verifier rank all 6 hidden gems in and all 6 keyword stuffers out, ahead of both baselines. End to
   end, search returns only about half the planted fits, so the embedding baseline still wins on

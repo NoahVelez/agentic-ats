@@ -21,7 +21,9 @@ flowchart LR
     Search --> Tools[MCP resume tools]
     Tools --> Index[Chroma resume index]
     Index --> Eval[Evaluator agent]
-    Eval --> Results[Ranked shortlist and evidence]
+    Eval --> Verify[Verifier agent]
+    Verify -->|Rejected claims| Eval
+    Verify --> Results[Ranked shortlist and evidence]
     Results --> Review[Awaiting recruiter review]
 ```
 
@@ -35,7 +37,7 @@ their work in retrieved resume text instead of treating model memory as evidence
   Render deployment. See the
   [deployment guide](04-deployment.md).
 - **Not yet implemented:** in-app approve/reject/closer-look actions; baseline run modes in the API.
-  The hosted demo predates the Verifier until it is redeployed.
+  The hosted API runs the Verifier, and the dashboard is connected to it (deployed at `a92fc74`).
 - **Current run ending:** `awaiting_review` means the shortlist is ready. The current app does not
   yet collect a decision or move the run to `completed`.
 
