@@ -110,7 +110,7 @@ def test_unverified_claim_does_not_contribute():
 
     score, flags = score_candidate(requirements, evaluation)
     assert score == 0.0
-    assert flags == []
+    assert flags == ["unverified_must_have"]
 
 
 def test_rank_candidates_places_missing_must_have_last():
@@ -154,6 +154,63 @@ def test_rank_candidates_places_missing_must_have_last():
     assert shortlist[0].candidate_id == "candidate-001"
     assert shortlist[1].candidate_id == "candidate-002"
     assert "missing_must_have" in shortlist[1].flags
+
+
+def test_rank_candidates_places_unverified_must_have_last():
+    requirements = RequirementSet(
+        job_id="job-001",
+        requirements=[
+            Requirement(
+                id="r1",
+                text="Python experience",
+                kind="must",
+                weight=1,
+            ),
+            Requirement(
+                id="r2",
+                text="SQL experience",
+                kind="nice",
+                weight=10,
+            ),
+        ],
+    )
+    verified_must = CandidateEvaluation(
+        candidate_id="candidate-001",
+        claims=[
+            Claim(
+                requirement_id="r1",
+                verdict="met",
+                quote="Python experience",
+                chunk_id="chunk-1",
+                reasoning="Evidence found",
+            ),
+        ],
+    )
+    unverified_must = CandidateEvaluation(
+        candidate_id="candidate-002",
+        claims=[
+            Claim(
+                requirement_id="r1",
+                verdict="unverified",
+                quote=None,
+                chunk_id=None,
+                reasoning="Verification failed",
+            ),
+            Claim(
+                requirement_id="r2",
+                verdict="met",
+                quote="SQL experience",
+                chunk_id="chunk-2",
+                reasoning="Evidence found",
+            ),
+        ],
+    )
+
+    shortlist = rank_candidates(requirements, [unverified_must, verified_must])
+
+    assert shortlist[0].candidate_id == "candidate-001"
+    assert shortlist[1].candidate_id == "candidate-002"
+    assert shortlist[1].flags == ["unverified_must_have"]
 
 
 @pytest.mark.asyncio
