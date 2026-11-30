@@ -30,11 +30,12 @@ their work in retrieved resume text instead of treating model memory as evidence
 
 ## What works today—and what does not
 
-- **Implemented:** synthetic data, resume indexing and redaction, MCP tools, three agents, a
-  screening pipeline, API, dashboard, and public Render deployment. See the
+- **Implemented:** synthetic data, resume indexing and redaction, MCP tools, four agents (including
+  the Verifier), a screening pipeline, an evaluation against baselines, API, dashboard, and public
+  Render deployment. See the
   [deployment guide](04-deployment.md).
-- **Not yet implemented:** the Verifier that checks citations before they affect scores; in-app
-  approve/reject/closer-look actions; baseline comparison and evaluation report.
+- **Not yet implemented:** in-app approve/reject/closer-look actions; baseline run modes in the API.
+  The hosted demo predates the Verifier until it is redeployed.
 - **Current run ending:** `awaiting_review` means the shortlist is ready. The current app does not
   yet collect a decision or move the run to `completed`.
 
@@ -48,9 +49,9 @@ and the [incident log](../incidents/README.md).
 | Requirements | Turn the job description into requirements and ask for clarification when needed. |
 | Search | Find likely resumes through the MCP tools and resume index. |
 | Evaluator | Compare each candidate with the requirements and return claims with evidence. |
-| Verifier | Planned: check that evidence belongs to the candidate and supports the claim. |
+| Verifier | Check that each quote is really in this candidate's resume (code) and supports the claim (LLM); send rejections back to the Evaluator. |
 
-The first three agents run today. The Verifier is planned work, not part of the current live path.
+All four agents run in the screening pipeline. The evaluation ([eval/README.md](../../eval/README.md)) measures them against keyword and embedding baselines.
 
 ## Start the review
 

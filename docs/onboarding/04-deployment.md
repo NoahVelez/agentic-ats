@@ -65,8 +65,9 @@ search agent but is not a guarantee of ranking quality.
    live agent run.
 4. For a live demo, enter the passcode, start one screening run, and refresh its status.
 5. Expand **Run usage** to show token counts and estimated cost.
-6. Explain that `awaiting_review` means the ranked shortlist is ready. In-app recruiter decisions,
-   citation verification, and evaluation metrics are not implemented.
+6. Explain that `awaiting_review` means the ranked shortlist is ready. In-app recruiter decisions
+   are not implemented. Citation verification is in the code but reaches the hosted demo only after
+   a redeploy.
 
 The live run uses generated synthetic resumes, not real applicant data. Starting a run can incur
 Anthropic charges. Do not repeat runs unnecessarily, and do not present scores as hiring decisions.

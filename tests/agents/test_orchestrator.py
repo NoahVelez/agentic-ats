@@ -221,6 +221,11 @@ async def test_pipeline_returns_ranked_shortlist(monkeypatch):
         mock_evaluate,
     )
 
+    async def mock_verify(requirements, evaluations, *args, **kwargs):
+        return evaluations, []
+
+    monkeypatch.setattr("ats.orchestrator.verify_candidates", mock_verify)
+
     result = await run_screening_pipeline(
         "job-001",
         AsyncMock(),
@@ -233,7 +238,7 @@ async def test_pipeline_returns_ranked_shortlist(monkeypatch):
     assert result[3][0].score == 3.0
 
 
-async def test_pipeline_reports_search_and_evaluation_stages(monkeypatch):
+async def test_pipeline_reports_search_evaluation_and_verification_stages(monkeypatch):
     requirements = make_requirements()
     pool = CandidatePool(candidate_ids=["candidate-001"], queries=[])
     stages = []
@@ -262,6 +267,7 @@ async def test_pipeline_reports_search_and_evaluation_stages(monkeypatch):
         "search-ran",
         "evaluating",
         "evaluate-ran",
+        "verifying",
     ]
 
 

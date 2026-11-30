@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 from ats.config import Settings, get_settings
 from ats.llm import LLMClient, create_llm_client, extract_json_text
-from ats.models import CandidateEvaluation, Chunk, RequirementSet
+from ats.models import CandidateEvaluation, Chunk, RejectedClaim, RequirementSet
 
 
 def load_system_prompt() -> str:
@@ -157,15 +157,37 @@ def _parse_chunks(raw_chunks: Any) -> list[dict[str, Any]]:
     return chunks
 
 
+def _feedback_section(feedback: list[RejectedClaim] | None) -> str:
+    """Tell the Evaluator which of its earlier claims the Verifier rejected, and why."""
+    if not feedback:
+        return ""
+
+    lines = [
+        f"- {item.claim.requirement_id} ({item.claim.verdict}, quote: {item.claim.quote!r}): "
+        f"{item.reason}"
+        for item in feedback
+    ]
+
+    return (
+        "\n\nThe Verifier rejected these claims from your previous evaluation:\n"
+        + "\n".join(lines)
+        + "\nRe-check them against the evidence. Quote text exactly as it appears in a chunk, "
+        "use that chunk's chunk_id, and lower the verdict (partial or missing) if no chunk "
+        "supports it. Still return a claim for every requirement."
+    )
+
+
 def _build_user_prompt(
     requirements: RequirementSet,
     candidate_id: str,
     chunks: list[dict[str, Any]],
+    feedback: list[RejectedClaim] | None = None,
 ) -> str:
     """Build the evaluation prompt using retrieved resume evidence."""
     requirements_data = [item.model_dump() for item in requirements.requirements]
 
-    return f"""
+    return (
+        f"""
 Evaluate this candidate against the job requirements.
 
 Candidate ID: {candidate_id}
@@ -209,6 +231,8 @@ Expected response structure:
   ]
 }}
 """.strip()
+        + _feedback_section(feedback)
+    )
 
 
 async def run_evaluator_agent(
@@ -218,8 +242,13 @@ async def run_evaluator_agent(
     *,
     llm_client: LLMClient | None = None,
     settings: Settings | None = None,
+    feedback: list[RejectedClaim] | None = None,
 ) -> CandidateEvaluation:
-    """Evaluate one candidate against a set of job requirements."""
+    """Evaluate one candidate against a set of job requirements.
+
+    ``feedback`` lists claims the Verifier rejected in an earlier pass, so a
+    re-evaluation can correct them (SPEC 4.5).
+    """
     settings = settings or get_settings()
     llm_client = llm_client or create_llm_client(settings)
 
@@ -269,6 +298,7 @@ async def run_evaluator_agent(
         requirements,
         candidate_id,
         chunks,
+        feedback,
     )
 
     # Only an invalid response is retried. Truncation, refusals, budget stops

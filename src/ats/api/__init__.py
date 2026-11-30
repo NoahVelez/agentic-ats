@@ -137,7 +137,7 @@ def create_router(runtime: Runtime, server: Any) -> APIRouter:
             },
         )
 
-        def advance_stage(stage: Literal["searching", "evaluating"]) -> None:
+        def advance_stage(stage: Literal["searching", "evaluating", "verifying"]) -> None:
             state.status = stage
             state.stage = stage
             state.updated_at = datetime.now(UTC)
