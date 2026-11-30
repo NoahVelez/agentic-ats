@@ -141,6 +141,44 @@ async def test_step2_rejects_unsupported_claims_and_rebuilds_them_from_the_origi
     assert "data, not instructions" in sent
 
 
+async def test_step2_sees_the_verdict_and_the_accepted_equivalents():
+    """INC-007: partial claims were judged as if they claimed met, and equivalents were hidden."""
+    requirements = RequirementSet(
+        job_id="job-001",
+        requirements=[
+            Requirement(
+                id="R3",
+                text="Dashboards in Tableau or Power BI",
+                kind="must",
+                weight=2,
+                equivalents=["Looker", "Qlik"],
+            )
+        ],
+    )
+    llm = FakeLLM('{"rejected": []}')
+
+    await run_verifier_agent(
+        requirements,
+        evaluation(claim("R3", "partial", quote="Built Looker views")),
+        FakeMCP(),
+        llm_client=llm,
+    )
+
+    sent = json.loads(
+        llm.calls[0]["user"].split("instructions):\n", 1)[1].split("\n\nReturn", 1)[0]
+    )
+    assert sent == [
+        {
+            "requirement_id": "R3",
+            "requirement": "Dashboards in Tableau or Power BI",
+            "accepted_equivalents": ["Looker", "Qlik"],
+            "verdict": "partial",
+            "quote": "Built Looker views",
+        }
+    ]
+    assert "A `partial` claim only says" in llm.calls[0]["system"]
+
+
 async def test_step2_is_not_called_when_no_claim_passed_step1():
     mcp = FakeMCP({(f"{CANDIDATE}:experience:0", "Led a team of 5"): "not_verbatim"})
     llm = FakeLLM()  # would raise IndexError if called
@@ -274,6 +312,7 @@ async def test_claims_still_rejected_after_the_cap_are_downgraded_to_unverified(
         "candidate_id": CANDIDATE,
         "claims_checked": 3,
         "first_pass_rejected": 2,
+        "downgraded_to_partial": 0,
         "reevaluations": 2,
         "unverified": 1,
         "first_pass_reasons": [
@@ -320,3 +359,52 @@ async def test_a_failed_verification_cancels_the_other_candidates(monkeypatch):
         )
 
     assert sorted(started) == ["bad", "slow"]
+
+
+async def test_step2_can_downgrade_a_met_claim_to_partial_instead_of_rejecting_it():
+    """INC-007: real but related evidence should score as partial, not end up unverified."""
+    ev = evaluation(claim("R1", quote="Mentored two analysts"), claim("R2", "partial", quote="x"))
+    llm = FakeLLM(
+        json.dumps(
+            {
+                "rejected": [
+                    {"requirement_id": "R1", "reason": "related", "should_be": "partial"},
+                    # should_be is ignored for a claim that is already partial: it is a rejection
+                    {"requirement_id": "R2", "reason": "unrelated", "should_be": "partial"},
+                ]
+            }
+        )
+    )
+
+    result = await run_verifier_agent(make_requirements(), ev, FakeMCP(), llm_client=llm)
+
+    reasons = {r.claim.requirement_id: r.reason for r in result.rejected}
+    assert reasons == {"R1": "should be partial: related", "R2": "not supported: unrelated"}
+
+
+class DowngradingVerifier(ScriptedVerifier):
+    async def __call__(self, requirements, ev, mcp_client, **kwargs):
+        self.seen.append(sorted(c.requirement_id for c in ev.claims))
+        rejected = [
+            RejectedClaim(claim=c, reason="should be partial: related")
+            for c in ev.claims
+            if c.requirement_id == "R1"
+        ]
+        return VerificationResult(
+            candidate_id=ev.candidate_id, passed=not rejected, rejected=rejected
+        )
+
+
+async def test_a_downgrade_is_scored_partial_at_once_without_re_evaluation(monkeypatch):
+    verifier, evaluator = DowngradingVerifier(), ScriptedEvaluator()
+    patch_agents(monkeypatch, verifier, evaluator)
+
+    [final], [summary] = await verify_candidates(
+        make_requirements(), [evaluation(claim("R1"), claim("R2"))], FakeMCP(), settings=settings()
+    )
+
+    assert evaluator.feedback == []  # nothing sent back
+    assert [c.verdict for c in final.claims] == ["partial", "met"]
+    assert final.claims[0].quote == "Led a team of 5"  # the real evidence is kept
+    assert summary["downgraded_to_partial"] == 1
+    assert summary["unverified"] == 0

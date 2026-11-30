@@ -15,7 +15,7 @@ from fastmcp import Client
 from ats.agents.evaluator import run_evaluator_agent
 from ats.agents.requirements import run_requirements_agent
 from ats.agents.search import run_search_agent
-from ats.agents.verifier import run_verifier_agent
+from ats.agents.verifier import DOWNGRADE_PREFIX, run_verifier_agent
 from ats.config import Settings, get_settings
 from ats.llm import LLMClient
 from ats.models import (
@@ -25,6 +25,7 @@ from ats.models import (
     RequirementSet,
     ShortlistEntry,
     TraceEvent,
+    VerificationResult,
 )
 from ats.tracing import append_event
 
@@ -256,6 +257,37 @@ def _merge_claims(
     return CandidateEvaluation(candidate_id=current.candidate_id, claims=claims)
 
 
+def _apply_downgrades(
+    current: CandidateEvaluation, result: VerificationResult
+) -> tuple[CandidateEvaluation, VerificationResult, int]:
+    """Score "real but related" evidence as partial at once, instead of re-evaluating it.
+
+    Only true rejections (fake, unrelated or skills-list evidence) go back to the Evaluator.
+    """
+    downgrade_ids = {
+        item.claim.requirement_id
+        for item in result.rejected
+        if item.reason.startswith(DOWNGRADE_PREFIX)
+    }
+    if not downgrade_ids:
+        return current, result, 0
+
+    claims = [
+        claim.model_copy(update={"verdict": "partial"})
+        if claim.requirement_id in downgrade_ids
+        else claim
+        for claim in current.claims
+    ]
+    rejected = [r for r in result.rejected if r.claim.requirement_id not in downgrade_ids]
+    return (
+        CandidateEvaluation(candidate_id=current.candidate_id, claims=claims),
+        VerificationResult(
+            candidate_id=result.candidate_id, passed=not rejected, rejected=rejected
+        ),
+        len(downgrade_ids),
+    )
+
+
 async def verify_candidates(
     requirements: RequirementSet,
     evaluations: list[CandidateEvaluation],
@@ -290,6 +322,7 @@ async def verify_candidates(
                 requirements, current, mcp_client, llm_client=llm_client, settings=settings
             )
             first_pass = list(result.rejected)
+            current, result, downgraded = _apply_downgrades(current, result)
 
             while result.rejected and reevaluations < settings.max_verify_rounds:
                 reevaluations += 1
@@ -310,6 +343,8 @@ async def verify_candidates(
                 result = await run_verifier_agent(
                     requirements, replaced, mcp_client, llm_client=llm_client, settings=settings
                 )
+                current, result, more = _apply_downgrades(current, result)
+                downgraded += more
 
         unverified_ids = {item.claim.requirement_id for item in result.rejected}
         if unverified_ids:
@@ -328,6 +363,7 @@ async def verify_candidates(
             "candidate_id": candidate_id,
             "claims_checked": checked,
             "first_pass_rejected": len(first_pass),
+            "downgraded_to_partial": downgraded,
             "reevaluations": reevaluations,
             "unverified": len(unverified_ids),
             "first_pass_reasons": [
