@@ -15,6 +15,7 @@ from fastmcp import Client
 from ats.agents.evaluator import run_evaluator_agent
 from ats.agents.requirements import run_requirements_agent
 from ats.agents.search import run_search_agent
+from ats.agents.verifier import run_verifier_agent
 from ats.config import Settings, get_settings
 from ats.llm import LLMClient
 from ats.models import (
@@ -27,8 +28,9 @@ from ats.models import (
 )
 from ats.tracing import append_event
 
-StageCallback = Callable[[Literal["searching", "evaluating"]], None]
-"""Called with the next stage name ("searching", "evaluating") as a run advances."""
+StageName = Literal["searching", "evaluating", "verifying"]
+StageCallback = Callable[[StageName], None]
+"""Called with the next stage name ("searching", "evaluating", "verifying") as a run advances."""
 
 
 def _extract_mcp_result(result: Any) -> Any:
@@ -236,6 +238,129 @@ async def evaluate_candidates(
         raise
 
 
+def _merge_claims(
+    current: CandidateEvaluation, fresh: CandidateEvaluation, requirement_ids: set[str]
+) -> CandidateEvaluation:
+    """Take the re-evaluated claims for ``requirement_ids`` and keep every other claim.
+
+    Claims that already passed verification stay as they were, so a re-evaluation
+    can only change what was rejected.
+    """
+    fresh_by_id = {claim.requirement_id: claim for claim in fresh.claims}
+    claims = [
+        fresh_by_id.get(claim.requirement_id, claim)
+        if claim.requirement_id in requirement_ids
+        else claim
+        for claim in current.claims
+    ]
+    return CandidateEvaluation(candidate_id=current.candidate_id, claims=claims)
+
+
+async def verify_candidates(
+    requirements: RequirementSet,
+    evaluations: list[CandidateEvaluation],
+    mcp_client: Client,
+    *,
+    llm_client: LLMClient | None = None,
+    settings: Settings | None = None,
+    tracer: RunTracer | None = None,
+) -> tuple[list[CandidateEvaluation], list[dict[str, Any]]]:
+    """Verify every candidate's claims and send rejections back to the Evaluator (SPEC 4.5).
+
+    For each candidate: verify; while claims are rejected and fewer than
+    ``max_verify_rounds`` re-evaluations have run, re-evaluate that candidate with
+    the rejections as feedback and verify only the replaced claims. Claims still
+    rejected after the cap are downgraded to ``unverified``, which scores nothing.
+
+    Returns the final evaluations and one summary per candidate (first-pass and
+    final rejection counts), which the evaluation report uses for the
+    unsupported-claim rate. Like evaluation, one failure cancels the rest.
+    """
+    settings = settings or get_settings()
+    semaphore = asyncio.Semaphore(settings.eval_concurrency)
+
+    async def verify_one(evaluation: CandidateEvaluation) -> tuple[CandidateEvaluation, dict]:
+        candidate_id = evaluation.candidate_id
+        started = time.perf_counter()
+        current = evaluation
+        reevaluations = 0
+
+        async with semaphore:
+            result = await run_verifier_agent(
+                requirements, current, mcp_client, llm_client=llm_client, settings=settings
+            )
+            first_pass = list(result.rejected)
+
+            while result.rejected and reevaluations < settings.max_verify_rounds:
+                reevaluations += 1
+                rejected_ids = {item.claim.requirement_id for item in result.rejected}
+                fresh = await run_evaluator_agent(
+                    requirements,
+                    candidate_id,
+                    mcp_client,
+                    llm_client=llm_client,
+                    settings=settings,
+                    feedback=result.rejected,
+                )
+                current = _merge_claims(current, fresh, rejected_ids)
+                replaced = CandidateEvaluation(
+                    candidate_id=candidate_id,
+                    claims=[c for c in current.claims if c.requirement_id in rejected_ids],
+                )
+                result = await run_verifier_agent(
+                    requirements, replaced, mcp_client, llm_client=llm_client, settings=settings
+                )
+
+        unverified_ids = {item.claim.requirement_id for item in result.rejected}
+        if unverified_ids:
+            current = CandidateEvaluation(
+                candidate_id=candidate_id,
+                claims=[
+                    claim.model_copy(update={"verdict": "unverified"})
+                    if claim.requirement_id in unverified_ids
+                    else claim
+                    for claim in current.claims
+                ],
+            )
+
+        checked = sum(claim.verdict in ("met", "partial") for claim in evaluation.claims)
+        summary = {
+            "candidate_id": candidate_id,
+            "claims_checked": checked,
+            "first_pass_rejected": len(first_pass),
+            "reevaluations": reevaluations,
+            "unverified": len(unverified_ids),
+            "first_pass_reasons": [
+                {"requirement_id": item.claim.requirement_id, "reason": item.reason}
+                for item in first_pass
+            ],
+        }
+
+        if tracer is not None:
+            tracer.event(
+                "verifying",
+                "candidate_verified",
+                agent="verifier",
+                input_data={"candidate_id": candidate_id},
+                output_data={k: v for k, v in summary.items() if k != "candidate_id"},
+                latency_ms=int((time.perf_counter() - started) * 1000),
+            )
+
+        return current, summary
+
+    tasks = [asyncio.ensure_future(verify_one(evaluation)) for evaluation in evaluations]
+
+    try:
+        results = list(await asyncio.gather(*tasks))
+    except BaseException:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise
+
+    return [evaluation for evaluation, _ in results], [summary for _, summary in results]
+
+
 def rank_candidates(
     requirements: RequirementSet,
     evaluations: list[CandidateEvaluation],
@@ -401,7 +526,7 @@ async def run_screening_pipeline(
         list[ShortlistEntry],
     ]
 ):
-    """Run requirements, search, evaluation, scoring, and ranking."""
+    """Run requirements, search, evaluation, verification, scoring, and ranking."""
 
     settings = settings or get_settings()
 
@@ -443,6 +568,38 @@ async def run_screening_pipeline(
             "stage_completed",
             agent="evaluator",
             output_data={"candidates": len(evaluations)},
+            **timer.fields(),
+        )
+
+    if on_stage is not None:
+        on_stage("verifying")
+
+    timer = _StageTimer(llm_client)
+    try:
+        evaluations, summaries = await verify_candidates(
+            requirements,
+            evaluations,
+            mcp_client,
+            llm_client=llm_client,
+            settings=settings,
+            tracer=tracer,
+        )
+    except BaseException:
+        _trace_stage_failure(tracer, "verifying", "verifier", timer)
+        raise
+
+    if tracer is not None:
+        tracer.event(
+            "verifying",
+            "stage_completed",
+            agent="verifier",
+            output_data={
+                "candidates": len(summaries),
+                "claims_checked": sum(s["claims_checked"] for s in summaries),
+                "first_pass_rejected": sum(s["first_pass_rejected"] for s in summaries),
+                "reevaluations": sum(s["reevaluations"] for s in summaries),
+                "unverified": sum(s["unverified"] for s in summaries),
+            },
             **timer.fields(),
         )
 

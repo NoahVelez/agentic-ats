@@ -412,6 +412,7 @@ def test_screening_run_completes_through_real_mcp_server(
         "requirements",
         "searching",
         "evaluating",
+        "verifying",
         "awaiting_review",
     ]
     assert state.status == "awaiting_review"
@@ -736,10 +737,6 @@ def test_inc005_mcp_connection_lost_mid_run_fails_cleanly(tmp_path, dataset, ind
     assert sum(e["tokens_in"] for e in events) == state.usage.tokens_in == fake_llm.tokens_in
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="INC-006: citations are not checked until the Verifier (SPEC 4.4, Abdullah) exists",
-)
 def test_inc006_claim_citing_another_candidates_chunk_does_not_score(
     tmp_path, dataset, indexed, monkeypatch
 ):
@@ -766,5 +763,10 @@ def test_inc006_claim_citing_another_candidates_chunk_does_not_score(
 
     state = runtime.run_store.get(run_id)
     assert state.status == "awaiting_review"
-    # Today every candidate gets R1's full weight (3.0) from forged evidence.
+    # Before the Verifier, every candidate got R1's full weight (3.0) from forged
+    # evidence. Now the forged claim fails the quote check on every re-evaluation
+    # and ends up unverified, so it scores nothing.
     assert all(entry.score == 0 for entry in state.shortlist)
+    for entry in state.shortlist:
+        r1 = next(c for c in entry.evaluation.claims if c.requirement_id == "R1")
+        assert r1.verdict == "unverified"
