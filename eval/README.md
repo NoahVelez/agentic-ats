@@ -114,6 +114,36 @@ the run's `*.trace.jsonl` files.
   (skills-list quotes, quotes not word for word, evidence that does not support the claim). After
   re-evaluation, 5% remain and are scored as unverified.
 
+## Checking the LLM judge
+
+The Verifier's step 2 is an LLM judging another LLM's claims, so its decisions were checked by
+hand and against the answer key (`scripts/judge_sample.py`, results in
+[`results/judge-check`](results/judge-check/hand-grades.md)). The script ran the Evaluator and
+both Verifier steps once on the eight cases above (gpt-5.4-mini, about $0.03) and saved all 33
+decisions the judge made.
+
+- **Hand check, 5 decisions** picked by a fixed rule, graded blind before reading the judge's
+  answers: **agreement 2 of 5 (40%)**. Against the answer key the hand grades were right on 4 of
+  5, the judge on 3 of 5.
+- **All 33 decisions against the answer key** (`judge_sample.py --score`, no API key needed):
+
+| Judge decision | Count | Right | Wrong |
+|---|---|---|---|
+| Accepted the claim | 18 | 17 | 1 (too generous) |
+| Downgraded met to partial | 7 | 0 | 7 (the truth was met) |
+| Rejected the claim | 8 | 2 | 6 (real evidence) |
+| **Total** | **33** | **19 (58%)** | **14** |
+
+**What it means:** when the judge accepts a claim it is almost always right; when it rejects or
+downgrades one it is usually wrong, because it reads evidence worded differently from the
+requirement as only related (Qlik for Tableau, PostgreSQL window functions for "advanced SQL").
+This is the open part of [INC-007](../docs/incidents/INC-007-verifier-too-strict.md), now
+measured. Strict is the safer direction for a screener (a rejected claim goes back to the
+Evaluator, and a recruiter reads every quote), but it costs hidden gems credit they earned. The
+claims that are really unsupported, such as keyword stuffers' skills-list quotes, are mostly
+stopped by the deterministic step 1 before the judge sees them: only 2 of these 33 were truly
+missing. Limits: one run, eight candidates, one grader.
+
 Earlier runs, kept as evidence: [`results/20261130T033726Z`](results/20261130T033726Z/report.md)
 is the same evaluation before the prompt-injection fix
 ([INC-010](../docs/incidents/INC-010-prompt-injection-resume.md)); the Verifier iterations

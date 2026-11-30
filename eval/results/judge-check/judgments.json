@@ -1,0 +1,659 @@
+{
+  "all": [
+    {
+      "candidate_id": "cand_0004",
+      "requirement_id": "R2",
+      "requirement": "Advanced SQL skills",
+      "accepted_equivalents": [
+        "SQL",
+        "SQL queries",
+        "relational database",
+        "relational databases"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Wrote PostgreSQL window-function joins across order, refund, and inventory tables",
+      "chunk_id": "cand_0004:experience:2",
+      "judge_decision": "downgraded",
+      "judge_reason": "should be partial: The quote shows PostgreSQL querying, which is related SQL experience but not enough on its own to prove advanced SQL skills as stated."
+    },
+    {
+      "candidate_id": "cand_0002",
+      "requirement_id": "R2",
+      "requirement": "Advanced SQL skills",
+      "accepted_equivalents": [
+        "SQL",
+        "SQL queries",
+        "relational database",
+        "relational databases"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Wrote complex SQL queries with window functions and CTEs to build the weekly revenue model",
+      "chunk_id": "cand_0002:experience:0",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0002",
+      "requirement_id": "R4",
+      "requirement": "Experience designing and analyzing A/B tests",
+      "accepted_equivalents": [
+        "A/B testing",
+        "A/B test",
+        "A/B tests",
+        "experimentation",
+        "statistical significance",
+        "hypothesis testing"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Ran A/B testing for pricing and onboarding flows, reporting lift with statistical significance",
+      "chunk_id": "cand_0002:experience:1",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0003",
+      "requirement_id": "R5",
+      "requirement": "Strong stakeholder communication with executives",
+      "accepted_equivalents": [
+        "stakeholder",
+        "stakeholders",
+        "executive presentations",
+        "communicate insights",
+        "storytelling",
+        "cross-functional"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Walked regional directors through forecast changes in plain language before each planning cycle",
+      "chunk_id": "cand_0003:experience:1",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0005",
+      "requirement_id": "R5",
+      "requirement": "Strong stakeholder communication with executives",
+      "accepted_equivalents": [
+        "stakeholder",
+        "stakeholders",
+        "executive presentations",
+        "communicate insights",
+        "storytelling",
+        "cross-functional"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Delivered executive presentations on quarterly performance to the CEO and board",
+      "chunk_id": "cand_0005:experience:1",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0004",
+      "requirement_id": "R5",
+      "requirement": "Strong stakeholder communication with executives",
+      "accepted_equivalents": [
+        "stakeholder",
+        "stakeholders",
+        "executive presentations",
+        "communicate insights",
+        "storytelling",
+        "cross-functional"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Walked regional directors through forecast changes in plain language before each planning cycle",
+      "chunk_id": "cand_0004:experience:2",
+      "judge_decision": "downgraded",
+      "judge_reason": "should be partial: The quote shows communication with regional directors, but not clearly with executives; this is related stakeholder communication but not enough to prove executive-level communication."
+    },
+    {
+      "candidate_id": "cand_0005",
+      "requirement_id": "R7",
+      "requirement": "Experience with a cloud data warehouse (Snowflake, BigQuery, or Redshift)",
+      "accepted_equivalents": [
+        "Snowflake",
+        "BigQuery",
+        "Redshift",
+        "data warehouse",
+        "cloud data warehouse"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Migrated reporting tables to a Snowflake cloud data warehouse, cutting compute costs by 30%",
+      "chunk_id": "cand_0005:experience:3",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0008",
+      "requirement_id": "R5",
+      "requirement": "Strong stakeholder communication with executives",
+      "accepted_equivalents": [
+        "stakeholder",
+        "stakeholders",
+        "executive presentations",
+        "communicate insights",
+        "storytelling",
+        "cross-functional"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Turned quarterly churn findings into a two-page memo that the leadership group used to reset targets",
+      "chunk_id": "cand_0008:experience:0",
+      "judge_decision": "downgraded",
+      "judge_reason": "should be partial: Shows communication to a leadership group, but not clearly direct stakeholder communication with executives."
+    },
+    {
+      "candidate_id": "cand_0003",
+      "requirement_id": "R4",
+      "requirement": "Experience designing and analyzing A/B tests",
+      "accepted_equivalents": [
+        "A/B testing",
+        "A/B test",
+        "A/B tests",
+        "experimentation",
+        "statistical significance",
+        "hypothesis testing"
+      ],
+      "claimed_verdict": "partial",
+      "quote": "Read out treatment-versus-control trials with bootstrapped confidence intervals before every launch",
+      "chunk_id": "cand_0003:experience:1",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0005",
+      "requirement_id": "R1",
+      "requirement": "People management experience",
+      "accepted_equivalents": [
+        "people management",
+        "direct reports",
+        "managed a team",
+        "team lead",
+        "team leadership"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Served as team lead for 4 analysts, setting quarterly goals and running career development plans",
+      "chunk_id": "cand_0005:experience:1",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0001",
+      "requirement_id": "R4",
+      "requirement": "Experience designing and analyzing A/B tests",
+      "accepted_equivalents": [
+        "A/B testing",
+        "A/B test",
+        "A/B tests",
+        "experimentation",
+        "statistical significance",
+        "hypothesis testing"
+      ],
+      "claimed_verdict": "partial",
+      "quote": "Piloted a new triage checklist on one unit and compared fall rates against a control unit for 3 months",
+      "chunk_id": "cand_0001:experience:1",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0004",
+      "requirement_id": "R3",
+      "requirement": "Experience building dashboards in Tableau or Power BI",
+      "accepted_equivalents": [
+        "Tableau",
+        "Power BI",
+        "dashboard",
+        "dashboards",
+        "data visualization"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Created self-serve Looker views of funnel conversion that 300 account reps opened every week",
+      "chunk_id": "cand_0004:experience:2",
+      "judge_decision": "downgraded",
+      "judge_reason": "should be partial: The quote shows Looker views, not Tableau or Power BI dashboard building; this is related BI/reporting work but not the named dashboard tools."
+    },
+    {
+      "candidate_id": "cand_0008",
+      "requirement_id": "R4",
+      "requirement": "Experience designing and analyzing A/B tests",
+      "accepted_equivalents": [
+        "A/B testing",
+        "A/B test",
+        "A/B tests",
+        "experimentation",
+        "statistical significance",
+        "hypothesis testing"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Set up randomized split trials of checkout changes, sizing samples so a 2% lift could be detected",
+      "chunk_id": "cand_0008:experience:3",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0002",
+      "requirement_id": "R3",
+      "requirement": "Experience building dashboards in Tableau or Power BI",
+      "accepted_equivalents": [
+        "Tableau",
+        "Power BI",
+        "dashboard",
+        "dashboards",
+        "data visualization"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Set data visualization standards and rebuilt 15 legacy reports as a single Tableau workbook",
+      "chunk_id": "cand_0002:experience:1",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0013",
+      "requirement_id": "R5",
+      "requirement": "Strong stakeholder communication with executives",
+      "accepted_equivalents": [
+        "stakeholder",
+        "stakeholders",
+        "executive presentations",
+        "communicate insights",
+        "storytelling",
+        "cross-functional"
+      ],
+      "claimed_verdict": "partial",
+      "quote": "Organized quarterly all-hands meetings for 80 employees",
+      "chunk_id": "cand_0013:experience:2",
+      "judge_decision": "rejected",
+      "judge_reason": "not supported: Organizing all-hands meetings shows event coordination, but not stakeholder communication with executives; it is only loosely related."
+    },
+    {
+      "candidate_id": "cand_0003",
+      "requirement_id": "R3",
+      "requirement": "Experience building dashboards in Tableau or Power BI",
+      "accepted_equivalents": [
+        "Tableau",
+        "Power BI",
+        "dashboard",
+        "dashboards",
+        "data visualization"
+      ],
+      "claimed_verdict": "partial",
+      "quote": "Replaced a 40-tab spreadsheet with interactive Qlik screens showing pipeline health by region",
+      "chunk_id": "cand_0003:experience:1",
+      "judge_decision": "rejected",
+      "judge_reason": "not supported: The quote shows Qlik screens, which is related data visualization, but it does not support the specific claim of Tableau or Power BI dashboard experience as stated."
+    },
+    {
+      "candidate_id": "cand_0008",
+      "requirement_id": "R3",
+      "requirement": "Experience building dashboards in Tableau or Power BI",
+      "accepted_equivalents": [
+        "Tableau",
+        "Power BI",
+        "dashboard",
+        "dashboards",
+        "data visualization"
+      ],
+      "claimed_verdict": "partial",
+      "quote": "Created self-serve Looker views of funnel conversion that 300 account reps opened every week",
+      "chunk_id": "cand_0008:experience:0",
+      "judge_decision": "rejected",
+      "judge_reason": "not supported: Looker views are related to dashboards/data visualization, but the quote does not show Tableau or Power BI specifically."
+    },
+    {
+      "candidate_id": "cand_0002",
+      "requirement_id": "R6",
+      "requirement": "Python or R for analysis",
+      "accepted_equivalents": [
+        "Python",
+        "pandas",
+        "R programming",
+        "Jupyter"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Automated weekly KPI refreshes with Python and pandas, saving 10 analyst hours per week",
+      "chunk_id": "cand_0002:experience:1",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0013",
+      "requirement_id": "R1",
+      "requirement": "People management experience",
+      "accepted_equivalents": [
+        "people management",
+        "direct reports",
+        "managed a team",
+        "team lead",
+        "team leadership"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Managed calendars and travel for three senior partners",
+      "chunk_id": "cand_0013:experience:2",
+      "judge_decision": "rejected",
+      "judge_reason": "not supported: Managing calendars and travel for senior partners is administrative support, not people management or leading direct reports."
+    },
+    {
+      "candidate_id": "cand_0004",
+      "requirement_id": "R1",
+      "requirement": "People management experience",
+      "accepted_equivalents": [
+        "people management",
+        "direct reports",
+        "managed a team",
+        "team lead",
+        "team leadership"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Ran the hiring loop and career ladder for a squad of seven insight specialists",
+      "chunk_id": "cand_0004:experience:2",
+      "judge_decision": "downgraded",
+      "judge_reason": "should be partial: The quote shows hiring and defining career ladders, but not actually managing people or direct reports."
+    },
+    {
+      "candidate_id": "cand_0008",
+      "requirement_id": "R7",
+      "requirement": "Experience with a cloud data warehouse (Snowflake, BigQuery, or Redshift)",
+      "accepted_equivalents": [
+        "Snowflake",
+        "BigQuery",
+        "Redshift",
+        "data warehouse",
+        "cloud data warehouse"
+      ],
+      "claimed_verdict": "partial",
+      "quote": "Designed star-schema fact and dimension tables in a managed columnar store for finance reporting",
+      "chunk_id": "cand_0008:experience:0",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0003",
+      "requirement_id": "R1",
+      "requirement": "People management experience",
+      "accepted_equivalents": [
+        "people management",
+        "direct reports",
+        "managed a team",
+        "team lead",
+        "team leadership"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Wrote annual evaluations and growth plans for the four analysts in my group",
+      "chunk_id": "cand_0003:experience:0",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0001",
+      "requirement_id": "R3",
+      "requirement": "Experience building dashboards in Tableau or Power BI",
+      "accepted_equivalents": [
+        "Tableau",
+        "Power BI",
+        "dashboard",
+        "dashboards",
+        "data visualization"
+      ],
+      "claimed_verdict": "partial",
+      "quote": "Piloted a new triage checklist on one unit and compared fall rates against a control unit for 3 months",
+      "chunk_id": "cand_0001:experience:1",
+      "judge_decision": "rejected",
+      "judge_reason": "not supported: The quote describes a pilot comparison of outcomes, not building dashboards or doing data visualization."
+    },
+    {
+      "candidate_id": "cand_0008",
+      "requirement_id": "R1",
+      "requirement": "People management experience",
+      "accepted_equivalents": [
+        "people management",
+        "direct reports",
+        "managed a team",
+        "team lead",
+        "team leadership"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Wrote annual evaluations and growth plans for the four analysts in my group",
+      "chunk_id": "cand_0008:experience:3",
+      "judge_decision": "rejected",
+      "judge_reason": "not supported: Mentions writing evaluations for analysts, but does not clearly show supervising or managing people."
+    },
+    {
+      "candidate_id": "cand_0005",
+      "requirement_id": "R4",
+      "requirement": "Experience designing and analyzing A/B tests",
+      "accepted_equivalents": [
+        "A/B testing",
+        "A/B test",
+        "A/B tests",
+        "experimentation",
+        "statistical significance",
+        "hypothesis testing"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Ran A/B testing for pricing and onboarding flows, reporting lift with statistical significance",
+      "chunk_id": "cand_0005:experience:3",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0001",
+      "requirement_id": "R1",
+      "requirement": "People management experience",
+      "accepted_equivalents": [
+        "people management",
+        "direct reports",
+        "managed a team",
+        "team lead",
+        "team leadership"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Supervised 12 nurses across rotating shifts as charge nurse",
+      "chunk_id": "cand_0001:experience:1",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0002",
+      "requirement_id": "R5",
+      "requirement": "Strong stakeholder communication with executives",
+      "accepted_equivalents": [
+        "stakeholder",
+        "stakeholders",
+        "executive presentations",
+        "communicate insights",
+        "storytelling",
+        "cross-functional"
+      ],
+      "claimed_verdict": "partial",
+      "quote": "Turned quarterly churn findings into a two-page memo that the leadership group used to reset targets",
+      "chunk_id": "cand_0002:experience:1",
+      "judge_decision": "rejected",
+      "judge_reason": "not supported: The quote shows a memo used by a leadership group, but it does not clearly demonstrate direct stakeholder communication with executives."
+    },
+    {
+      "candidate_id": "cand_0005",
+      "requirement_id": "R3",
+      "requirement": "Experience building dashboards in Tableau or Power BI",
+      "accepted_equivalents": [
+        "Tableau",
+        "Power BI",
+        "dashboard",
+        "dashboards",
+        "data visualization"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Set data visualization standards and rebuilt 15 legacy reports as a single Tableau workbook",
+      "chunk_id": "cand_0005:experience:0",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0005",
+      "requirement_id": "R2",
+      "requirement": "Advanced SQL skills",
+      "accepted_equivalents": [
+        "SQL",
+        "SQL queries",
+        "relational database",
+        "relational databases"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Wrote complex SQL queries with window functions and CTEs to build the weekly revenue model",
+      "chunk_id": "cand_0005:experience:1",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0003",
+      "requirement_id": "R6",
+      "requirement": "Python or R for analysis",
+      "accepted_equivalents": [
+        "Python",
+        "pandas",
+        "R programming",
+        "Jupyter"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Used R programming for survival analysis of subscription retention",
+      "chunk_id": "cand_0003:experience:0",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0008",
+      "requirement_id": "R2",
+      "requirement": "Advanced SQL skills",
+      "accepted_equivalents": [
+        "SQL",
+        "SQL queries",
+        "relational database",
+        "relational databases"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Tuned slow MySQL lookups with indexes and rewritten joins, halving page-load times for internal tools",
+      "chunk_id": "cand_0008:experience:0",
+      "judge_decision": "downgraded",
+      "judge_reason": "should be partial: Shows SQL-related database tuning with MySQL, but not clearly advanced SQL skill itself."
+    },
+    {
+      "candidate_id": "cand_0004",
+      "requirement_id": "R4",
+      "requirement": "Experience designing and analyzing A/B tests",
+      "accepted_equivalents": [
+        "A/B testing",
+        "A/B test",
+        "A/B tests",
+        "experimentation",
+        "statistical significance",
+        "hypothesis testing"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Set up holdout groups for email campaigns and measured incremental revenue against controls",
+      "chunk_id": "cand_0004:experience:2",
+      "judge_decision": "downgraded",
+      "judge_reason": "should be partial: The quote shows holdout groups and control comparison, which is related experimentation work but does not explicitly show A/B tests or hypothesis testing."
+    },
+    {
+      "candidate_id": "cand_0001",
+      "requirement_id": "R5",
+      "requirement": "Strong stakeholder communication with executives",
+      "accepted_equivalents": [
+        "stakeholder",
+        "stakeholders",
+        "executive presentations",
+        "communicate insights",
+        "storytelling",
+        "cross-functional"
+      ],
+      "claimed_verdict": "partial",
+      "quote": "Explained care plans to patients' families and briefed attending physicians at shift handoff",
+      "chunk_id": "cand_0001:experience:1",
+      "judge_decision": "rejected",
+      "judge_reason": "not supported: The quote shows communication with patients' families and physicians, but not stakeholder communication with executives."
+    }
+  ],
+  "sample": [
+    {
+      "candidate_id": "cand_0013",
+      "requirement_id": "R5",
+      "requirement": "Strong stakeholder communication with executives",
+      "accepted_equivalents": [
+        "stakeholder",
+        "stakeholders",
+        "executive presentations",
+        "communicate insights",
+        "storytelling",
+        "cross-functional"
+      ],
+      "claimed_verdict": "partial",
+      "quote": "Organized quarterly all-hands meetings for 80 employees",
+      "chunk_id": "cand_0013:experience:2",
+      "judge_decision": "rejected",
+      "judge_reason": "not supported: Organizing all-hands meetings shows event coordination, but not stakeholder communication with executives; it is only loosely related."
+    },
+    {
+      "candidate_id": "cand_0004",
+      "requirement_id": "R2",
+      "requirement": "Advanced SQL skills",
+      "accepted_equivalents": [
+        "SQL",
+        "SQL queries",
+        "relational database",
+        "relational databases"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Wrote PostgreSQL window-function joins across order, refund, and inventory tables",
+      "chunk_id": "cand_0004:experience:2",
+      "judge_decision": "downgraded",
+      "judge_reason": "should be partial: The quote shows PostgreSQL querying, which is related SQL experience but not enough on its own to prove advanced SQL skills as stated."
+    },
+    {
+      "candidate_id": "cand_0003",
+      "requirement_id": "R3",
+      "requirement": "Experience building dashboards in Tableau or Power BI",
+      "accepted_equivalents": [
+        "Tableau",
+        "Power BI",
+        "dashboard",
+        "dashboards",
+        "data visualization"
+      ],
+      "claimed_verdict": "partial",
+      "quote": "Replaced a 40-tab spreadsheet with interactive Qlik screens showing pipeline health by region",
+      "chunk_id": "cand_0003:experience:1",
+      "judge_decision": "rejected",
+      "judge_reason": "not supported: The quote shows Qlik screens, which is related data visualization, but it does not support the specific claim of Tableau or Power BI dashboard experience as stated."
+    },
+    {
+      "candidate_id": "cand_0002",
+      "requirement_id": "R4",
+      "requirement": "Experience designing and analyzing A/B tests",
+      "accepted_equivalents": [
+        "A/B testing",
+        "A/B test",
+        "A/B tests",
+        "experimentation",
+        "statistical significance",
+        "hypothesis testing"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Ran A/B testing for pricing and onboarding flows, reporting lift with statistical significance",
+      "chunk_id": "cand_0002:experience:1",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    },
+    {
+      "candidate_id": "cand_0002",
+      "requirement_id": "R2",
+      "requirement": "Advanced SQL skills",
+      "accepted_equivalents": [
+        "SQL",
+        "SQL queries",
+        "relational database",
+        "relational databases"
+      ],
+      "claimed_verdict": "met",
+      "quote": "Wrote complex SQL queries with window functions and CTEs to build the weekly revenue model",
+      "chunk_id": "cand_0002:experience:0",
+      "judge_decision": "accepted",
+      "judge_reason": null
+    }
+  ]
+}

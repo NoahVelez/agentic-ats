@@ -78,5 +78,9 @@ Tests: `tests/agents/test_verifier.py::test_step2_sees_the_verdict_and_the_accep
 - Hidden gems are still only 33% accurate at the requirement level: the Verifier often reads
   evidence phrased differently from the requirement as related, and downgrades a true `met` to
   `partial`. They still rank well because partial earns half the weight.
+- Measured afterwards (`scripts/judge_sample.py`, see "Checking the LLM judge" in
+  `eval/README.md`): of 33 judge decisions, 17 of 18 accepts were right but only 2 of 15
+  rejections or downgrades. A Qlik dashboard was still rejected for "Tableau or Power BI" with
+  the equivalents in the prompt. The judge prompt is the next thing to fix.
 - The second version made accuracy worse before the third improved it. Without the evaluation we
   would have shipped the change that felt right.
