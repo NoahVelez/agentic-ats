@@ -95,17 +95,23 @@ def render_markdown(report: dict[str, Any]) -> str:
         ]
         decision = report.get("agentic_decision_summary")
         if decision:
+            flagged = [r["flagged_missing_must_have"] for r in runs]
+            pools = [r["retrieval"]["pool_size"] for r in runs]
             lines += [
                 "",
-                "The agents' own decision (added after the first run; excludes candidates the "
-                "system flagged as missing a must-have): hidden-gem recall "
+                f"The agents flagged {min(flagged)} to {max(flagged)} of the {min(pools)} to "
+                f"{max(pools)} pooled candidates as missing a must-have. Their own decision "
+                "(added after the first run; flagged candidates excluded): hidden-gem recall "
                 f"{_spread(decision['hidden_gem_recall'])}, stuffer rejection "
                 f"{_spread(decision['stuffer_rejection'])}, near-miss rejection "
                 f"{_spread(decision['near_miss_rejection'])}.",
             ]
-        missed = sorted({m for r in runs for m in r["retrieval"]["missed"]})
-        if missed:
-            lines += ["", f"Planted fits search never returned (any run): {', '.join(missed)}."]
+        never = sorted(set.intersection(*(set(r["retrieval"]["missed"]) for r in runs)))
+        sometimes = sorted({m for r in runs for m in r["retrieval"]["missed"]} - set(never))
+        if never:
+            lines += ["", f"Planted fits search never returned in any run: {', '.join(never)}."]
+        if sometimes:
+            lines += ["", f"Missed in some runs only: {', '.join(sometimes)}."]
 
     gold = report.get("gold")
     if gold:
@@ -123,6 +129,10 @@ def render_markdown(report: dict[str, Any]) -> str:
             f"| {_pct(gold['near_miss']['gap_named'])} |",
             f"| Unsupported claims, first pass | {_pct(gold['verification']['first_pass'])} |",
             f"| Unsupported claims after the loop | {_pct(gold['verification']['after_loop'])} |",
+            f"| Hidden gems ranked in the top N of the {gold['candidates']} "
+            f"| {_pct(gold['ranking_of_planted']['hidden_gem_recall'])} |",
+            f"| Keyword stuffers kept out of the top N "
+            f"| {_pct(gold['ranking_of_planted']['stuffer_rejection'])} |",
             f"| Cost (USD) | ${gold['usage']['cost_usd']:.3f} |",
             "",
             "Accuracy by archetype: "

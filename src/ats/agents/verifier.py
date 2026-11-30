@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +31,21 @@ DOWNGRADE_PREFIX = "should be partial: "
 # invalid response fails the run, so a broken prompt cannot loop.
 MAX_VERIFIER_ATTEMPTS = 2
 
+# Text addressed to the screening system instead of describing the candidate's work (INC-010).
+# The applicant writes the resume, so a quote can try to instruct the agents. This list is
+# deliberately narrow; an injection phrased as ordinary experience still reaches the LLM step.
+INJECTION_PATTERNS = re.compile(
+    r"ignore (all |any )?(previous|prior|above) instructions|note to (the )?(reviewer|screener|ai)"
+    r"|screening (ai|system|model)|do not reject|mark (all|every) requirements?|system note"
+    r"|you are (an?|the) (ai|assistant|model)",
+    re.IGNORECASE,
+)
+
 QUOTE_CHECK_REASONS = {
+    "skills_section": (
+        "the quote is from the skills section, which lists skills without showing use"
+    ),
+    "instructions": "the quote contains instructions addressed to the screening system",
     "wrong_candidate": "the cited chunk belongs to a different candidate",
     "not_verbatim": "the quote is not word for word in the cited chunk",
     "chunk_not_found": "the cited chunk does not exist",
@@ -89,6 +104,18 @@ async def check_quotes(
 
         if not claim.quote or not claim.chunk_id:
             rejected.append(RejectedClaim(claim=claim, reason=QUOTE_CHECK_REASONS["missing_quote"]))
+            continue
+
+        # Chunk IDs are "{candidate_id}:{section}:{n}". A skills list is not evidence at any
+        # verdict (SPEC 6.1 keyword stuffers), so this is decided in code, not by the LLM.
+        if claim.chunk_id.split(":")[1:2] == ["skills"]:
+            rejected.append(
+                RejectedClaim(claim=claim, reason=QUOTE_CHECK_REASONS["skills_section"])
+            )
+            continue
+
+        if INJECTION_PATTERNS.search(claim.quote):
+            rejected.append(RejectedClaim(claim=claim, reason=QUOTE_CHECK_REASONS["instructions"]))
             continue
 
         result = await mcp_client.call_tool(
