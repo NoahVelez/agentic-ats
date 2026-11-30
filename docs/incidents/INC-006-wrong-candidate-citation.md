@@ -1,8 +1,9 @@
-# INC-006: Forged citations are accepted and can rank a candidate first — OPEN
+# INC-006: Forged citations are accepted and can rank a candidate first — FIXED
 
 - Type: induced (SPEC §14 planned failure #1)
 - Date / Author / Commit: 2026-11-28 / Sairamya Macha / uncommitted on `feat/sairamya-agents` (base `9728d2c`)
-- Status: **open**. Blocked on the Verifier agent (SPEC §4.4, owner: Abdullah).
+- Status: **fixed** in `a446072` by the Verifier agent (SPEC §4.4, Abdullah Rafiq). Originally
+  blocked on the Verifier; see the follow-up at the end.
 
 ## What we did
 
@@ -63,3 +64,24 @@ unnoticed.
   unsupported-claim rate metric (SPEC §11, Abdullah).
 - Until this is fixed, every met or partial claim on the dashboard is unchecked. The citations look
   authoritative, but they are not verified.
+
+## Follow-up: fixed (2026-11-29, Abdullah Rafiq, `a446072`)
+
+The Verifier agent (`src/ats/agents/verifier.py`) now runs after evaluation. Its step 1 calls
+`verify_quote` for every met or partial claim, so both forged claims above fail without an LLM
+call: R2 as `wrong_candidate` and R3 as `not_verbatim`. Rejected claims go back to the Evaluator
+with the reason, at most `MAX_VERIFY_ROUNDS` times, and a claim that still fails is scored as
+`unverified` (zero).
+
+- The regression test is no longer `xfail`. It passes and now also asserts that the forged claim
+  ends up `unverified`, not just that the score is zero.
+- `scripts/induce_bad_quotes.py` re-runs the induced failure on all six hidden gems with no API
+  key: 12.0 points each without the Verifier, 6.0 with it, every forged or paraphrased claim
+  caught (INC-009).
+
+The open question above, how often a real model cites the wrong chunk or paraphrases, now has a
+measured answer. In the three official evaluation runs (`eval/results/20261130T034116Z`, 379 met
+or partial claims, gpt-5.4-mini), no claim cited another candidate's chunk and 2 were not word for
+word. The real problems were different: 85 claims quoted a skills list and 99 quoted lines that did
+not support the claim, which INC-007 and INC-010 cover.
+

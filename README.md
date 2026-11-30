@@ -25,13 +25,13 @@ New to the project? Follow these short guides:
 |---|---|
 | Synthetic data and answer key | Built. [Generator guide](docs/data-generator.md) |
 | Chunking, redaction, embeddings, Chroma, MCP | Built. Offline `hash` and local `fastembed` options. [Guide](docs/mcp-server.md) |
-| Baseline retrieval | BM25 and embedding retrieval functions exist; not wired into API run modes or evaluation yet. |
-| Agents and screening pipeline | Requirements, Search, and Evaluator agents with an orchestrator are implemented. The Verifier is not implemented, so citations are not checked before claims affect scores. |
+| Baseline retrieval | BM25 and embedding retrieval functions exist and are compared against the agents by `scripts/run_eval.py`; not wired into the API run modes yet (501). |
+| Agents and screening pipeline | Requirements, Search, Evaluator, and Verifier agents with an orchestrator are implemented. The Verifier checks every met or partial claim (quote in code, support by the LLM) and sends rejections back to the Evaluator before they affect scores. The hosted demo needs a redeploy to include the Verifier. |
 | REST API | Jobs, run creation/status, and clarification routes are implemented. Decision, trace, candidate-detail, and evaluation routes are still outstanding; `keyword` and `embedding` run modes return 501. |
 | Streamlit UI | Public dashboard is connected to the API. It displays an illustrative sample by default and supports passcode-gated live runs. Recruiter decisions, trace, and evaluation views are outstanding. |
 | End-to-end smoke | Local and hosted UI-to-API screening have been exercised through the shortlist; runs stop at `awaiting_review`. This does not validate evaluation quality or complete recruiter review. |
-| Evaluation | `run_eval`, comparison metrics, and a report are not implemented yet. |
-| Incidents | Six incidents are logged; five are fixed and INC-006 (citation verification) remains open. See the [incident index](docs/incidents/README.md). |
+| Evaluation | `scripts/run_eval.py` scores keyword, embedding, and agentic ranking against the planted answer key, plus a gold-requirements mode. Cases, thresholds (set before the first run), and results: [eval/README.md](eval/README.md). 3 of 8 thresholds met; search recall is the bottleneck (INC-008). |
+| Incidents | Ten incidents are logged (eight induced). INC-006 is fixed by the Verifier; INC-008 (search misses planted fits) is open. See the [incident index](docs/incidents/README.md). |
 | Deployment | Live on Render: [dashboard](https://agentic-ats-dashboard.onrender.com) and [API health](https://agentic-ats-api.onrender.com/api/health). |
 
 ## Run it locally
@@ -146,16 +146,20 @@ flowchart LR
     AnswerKey --> Ingest
     Ingest --> MCP[FastMCP server and resume tools]
     MCP --> Agents[Requirements, Search, and Evaluator agents]
+    Orchestrator --> Verifier["Verifier agent and verify loop (Abdullah)"]
+    MCP -. quote-check tool .-> Verifier
     Agents --> Orchestrator[Orchestrator]
     Orchestrator --> API[FastAPI routes]
     API --> UI[Streamlit dashboard]
     UI --> Shortlist[Ranked shortlist for recruiter review]
 
-    Retrieval["BM25 and embedding retrieval (implemented by Noah; not wired into live API/evaluation)"] -. planned comparison .-> Metrics["Baseline metrics / run_eval (not implemented)"]
+    Retrieval["BM25 and embedding retrieval (implemented by Noah)"] --> Metrics["Evaluation: run_eval, metrics, thresholds, report (Abdullah)"]
+    AnswerKey --> Metrics
+    Orchestrator --> Metrics
     Orchestrator --> TraceWriter["Trace writer module (Noah)"]
     Orchestrator --> TraceEvents["Trace event integration (Sairamya)"]
-    MCP -. quote-check tool .-> Verifier["Verifier agent (not implemented)"]
-    API -. induced failure tests .-> Incidents["Incident log and process (current entries by Sairamya)"]
+    API -. induced failure tests .-> Incidents["Incident log and process (INC-001 to 006 by Sairamya)"]
+    Metrics --> NewIncidents["INC-006 fix and INC-007 to 010 (Abdullah)"]
     Docker[Docker image and Render deployment] --> API
     Docker --> Ingest
 
@@ -165,7 +169,7 @@ flowchart LR
 
     class Seed,Generator,Profiles,AnswerKey,Ingest,MCP,Retrieval,TraceWriter,Docker noah;
     class Agents,Orchestrator,API,UI,Shortlist,TraceEvents,Incidents sairamya;
-    class Metrics,Verifier abdullah;
+    class Metrics,Verifier,NewIncidents abdullah;
 ```
 
 ### Contributions and status
@@ -174,7 +178,7 @@ flowchart LR
 |---|---|---|
 | **Noah** | Synthetic profile and answer-key implementation, chunking and PII redaction, FastEmbed and Chroma, FastMCP server/tools, baseline retrieval, trace-writer module, and deployment. | These implemented components are attributed to Noah in the current Git history. Baseline retrieval is not wired into the live API modes or an evaluation report. |
 | **Sairamya** | Requirements, Search, and Evaluator agents; orchestrator; FastAPI routes; Streamlit UI; trace-event integration; current incident-log entries. | The agentic screening path and hosted UI/API work end to end through a ranked shortlist. Run tracing and incident entries are present in Sairamya-authored changes. In-app recruiter decisions and trace views remain outstanding. |
-| **Abdullah** | Answer-key design, baselines, metrics/`run_eval`, tracing, Verifier, and incident process (areas listed in SPEC §16). | See the diagram for the team component map. |
+| **Abdullah** | Verifier agent and the verify / re-evaluate loop; evaluation (`scripts/run_eval.py`, `src/ats/eval/`): pre-committed cases and thresholds, baseline comparison, retrieval recall, unsupported-claim rate, gold-requirements mode; incidents INC-007 to INC-010 and the INC-006 fix; induced-failure scripts. | Implemented on `feat/abdullah-verifier-eval` with tests; official results in [eval/README.md](eval/README.md). |
 
 ### Suggested presentation handoff
 
@@ -182,7 +186,8 @@ flowchart LR
    searchable evidence, and how the hosted image is prepared.
 2. **Sairamya:** show how the agents use the API and dashboard to produce the shortlist; describe
    the trace and incident-log work present in the repository.
-3. **Abdullah:** cover his assigned component areas and how they fit into the shared project.
+3. **Abdullah:** the Verifier (what it decides and why rejections loop back), the evaluation
+   (baselines, thresholds set before the run, results and misses), and the incidents it found.
 4. **Together:** state that the shortlist ends at `awaiting_review`; a recruiter decision workflow is
    future work.
 

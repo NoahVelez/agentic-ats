@@ -1,0 +1,20 @@
+Induced bad quotes on 6 hidden gems; stolen line from cand_0005
+candidate    score without Verifier   score with Verifier   unverified claims
+cand_0004                      12.0                   6.0                   3
+cand_0008                      12.0                   6.0                   3
+cand_0017                      12.0                   6.0                   3
+cand_0043                      12.0                   6.0                   3
+cand_0044                      12.0                   6.0                   3
+cand_0049                      12.0                   6.0                   3
+{
+  "claims_checked": 30,
+  "first_pass_rejected": 18,
+  "first_pass": 0.6,
+  "unverified_after_loop": 18,
+  "after_loop": 0.6,
+  "reevaluations": 12,
+  "rejection_reasons": {
+    "the quote is not word for word in the cited chunk": 12,
+    "the cited chunk belongs to a different candidate": 6
+  }
+}
