@@ -1,5 +1,49 @@
 # Agentic ATS: presentation walkthrough
 
+## Deployed frontend and backend flow
+
+The dashboard and API are separate Render services. MCP is exposed by the API service; it is not a
+third deployed service.
+
+```mermaid
+flowchart LR
+    Reviewer[Reviewer] --> UI
+    Inspector[MCP Inspector]
+
+    subgraph Frontend["Render dashboard service"]
+        UI["Streamlit dashboard<br/>agentic-ats-dashboard.onrender.com"]
+    end
+
+    subgraph Backend["Render API service: Uvicorn + FastAPI"]
+        REST["REST API<br/>/api/*"]
+        Run["Background run task"]
+        Agents["Orchestrator + agents"]
+        MCP["FastMCP tools and resources"]
+        Chroma[("Chroma resume index")]
+        RunData[("Run state and JSONL traces")]
+
+        REST -->|POST /api/runs| Run
+        Run --> Agents
+        Agents -->|In-process MCP client| MCP
+        MCP --> Chroma
+        Agents --> RunData
+        REST <-->|Read/write run state| RunData
+        MCP -->|Trace resource| RunData
+    end
+
+    UI <-->|HTTPS REST requests| REST
+    Inspector -->|HTTPS Streamable HTTP /mcp/| MCP
+```
+
+- The dashboard loads jobs and submits screening runs through the REST API, then polls for status
+  and results.
+- FastAPI starts the run in a background task. The agents call the MCP tools in-process to search
+  Chroma and retrieve resume evidence.
+- The same backend also mounts those MCP tools and trace resources at `/mcp/`, so Inspector can
+  connect directly to the API service.
+
+## Component workflow
+
 ```mermaid
 flowchart LR
     Seed[Job seed] --> Generator[Synthetic data generator]
